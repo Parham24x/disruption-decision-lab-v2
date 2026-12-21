@@ -1,0 +1,203 @@
+{
+  "protocol": {
+    "synthetic": true,
+    "scenarios": 200,
+    "master_seeds": [
+      123,
+      124,
+      125
+    ],
+    "episodes_per_seed": [
+      67,
+      67,
+      66
+    ],
+    "decision_reps": 300,
+    "evaluation_reps": 300,
+    "separate_evaluation_draws": true,
+    "live_model_used": false,
+    "human_review_assumption": "On human_review/block the full-system arm counts an escalation and executes the gate-selected least-bad plan for cost accounting; no real human was involved.",
+    "arms": [
+      "heuristic_only",
+      "parser_heuristic",
+      "deterministic_opt_only",
+      "parser_sim_no_gate",
+      "parser_opt_sim_no_gate",
+      "full_system_gate",
+      "oracle_upper_bound"
+    ]
+  },
+  "arms": [
+    {
+      "arm": "heuristic_only",
+      "n_episodes": 200,
+      "mean_cost": 1992.72,
+      "cost_ci_low": 1942.26,
+      "cost_ci_high": 2041.95,
+      "mean_service_level": 0.3112,
+      "mean_delay_hours": 2.4267,
+      "p95_delay_hours": 3.8285,
+      "cvar95_delay_hours": 4.2914,
+      "mean_regret_vs_oracle": 1414.71,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.0
+    },
+    {
+      "arm": "parser_heuristic",
+      "n_episodes": 200,
+      "mean_cost": 1981.8,
+      "cost_ci_low": 1932.34,
+      "cost_ci_high": 2031.86,
+      "mean_service_level": 0.3112,
+      "mean_delay_hours": 2.1775,
+      "p95_delay_hours": 3.1965,
+      "cvar95_delay_hours": 3.4974,
+      "mean_regret_vs_oracle": 1403.78,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.0
+    },
+    {
+      "arm": "deterministic_opt_only",
+      "n_episodes": 200,
+      "mean_cost": 1993.26,
+      "cost_ci_low": 1943.47,
+      "cost_ci_high": 2042.76,
+      "mean_service_level": 0.3112,
+      "mean_delay_hours": 2.4347,
+      "p95_delay_hours": 3.8346,
+      "cvar95_delay_hours": 4.2951,
+      "mean_regret_vs_oracle": 1415.24,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.0
+    },
+    {
+      "arm": "parser_sim_no_gate",
+      "n_episodes": 200,
+      "mean_cost": 1842.68,
+      "cost_ci_low": 1814.19,
+      "cost_ci_high": 1870.34,
+      "mean_service_level": 0.3112,
+      "mean_delay_hours": 0.2784,
+      "p95_delay_hours": 0.8722,
+      "cvar95_delay_hours": 1.1272,
+      "mean_regret_vs_oracle": 1264.66,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.2158
+    },
+    {
+      "arm": "parser_opt_sim_no_gate",
+      "n_episodes": 200,
+      "mean_cost": 578.02,
+      "cost_ci_low": 549.48,
+      "cost_ci_high": 606.71,
+      "mean_service_level": 0.9319,
+      "mean_delay_hours": 0.3326,
+      "p95_delay_hours": 1.0614,
+      "cvar95_delay_hours": 1.3596,
+      "mean_regret_vs_oracle": 0.0,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.2158
+    },
+    {
+      "arm": "full_system_gate",
+      "n_episodes": 200,
+      "mean_cost": 578.02,
+      "cost_ci_low": 549.48,
+      "cost_ci_high": 606.71,
+      "mean_service_level": 0.9319,
+      "mean_delay_hours": 0.3326,
+      "p95_delay_hours": 1.0614,
+      "cvar95_delay_hours": 1.3596,
+      "mean_regret_vs_oracle": 0.0,
+      "unsafe_auto_rate": 0.0,
+      "escalation_rate": 1.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.2158
+    },
+    {
+      "arm": "oracle_upper_bound",
+      "n_episodes": 200,
+      "mean_cost": 578.02,
+      "cost_ci_low": 549.48,
+      "cost_ci_high": 606.71,
+      "mean_service_level": 0.9319,
+      "mean_delay_hours": 0.3326,
+      "p95_delay_hours": 1.0614,
+      "cvar95_delay_hours": 1.3596,
+      "mean_regret_vs_oracle": 0.0,
+      "unsafe_auto_rate": 1.0,
+      "escalation_rate": 0.0,
+      "infeasible_exec_rate": 0.0,
+      "mean_latency_s": 0.0
+    }
+  ],
+  "parser_metrics": {
+    "overall_test": {
+      "n": 24,
+      "accuracy": 0.8333,
+      "brier": 0.3205,
+      "ece": 0.1647,
+      "duration_mae": 1.0
+    },
+    "fa_test": {
+      "n": 12,
+      "accuracy": 0.8333,
+      "brier": 0.3221,
+      "ece": 0.1673,
+      "duration_mae": 1.25
+    },
+    "en_test": {
+      "n": 12,
+      "accuracy": 0.8333,
+      "brier": 0.319,
+      "ece": 0.1621,
+      "duration_mae": 0.75
+    },
+    "fa_all": {
+      "n": 60,
+      "accuracy": 0.7,
+      "brier": 0.4693,
+      "ece": 0.1965,
+      "duration_mae": 1.5049
+    },
+    "en_all": {
+      "n": 60,
+      "accuracy": 0.6,
+      "brier": 0.5846,
+      "ece": 0.199,
+      "duration_mae": 1.3873
+    }
+  },
+  "sensitivity": {
+    "delay_penalty_factor_mean_full_system_cost": {
+      "x0.5": 434.46,
+      "x1": 569.12,
+      "x2": 838.45
+    },
+    "tail_risk_threshold_auto_approve_rate": {
+      "0.15": {
+        "auto_approve_rate": 0.0,
+        "n": 30
+      },
+      "0.25": {
+        "auto_approve_rate": 0.0,
+        "n": 30
+      },
+      "0.35": {
+        "auto_approve_rate": 0.0,
+        "n": 30
+      }
+    },
+    "subset_episodes": 30
+  }
+}

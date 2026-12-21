@@ -8,6 +8,7 @@ venv/
 *.egg-info/
 build/
 dist/
+results/demo_audit.jsonl
 .coverage
 htmlcov/
 .ipynb_checkpoints/
