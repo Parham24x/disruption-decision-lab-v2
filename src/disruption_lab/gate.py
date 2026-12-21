@@ -77,7 +77,6 @@ def evaluate_gate(
     budget = risk_budget or DEFAULT_RISK_BUDGET
     threshold = budget.min_confidence if confidence_threshold is None else confidence_threshold
     feasible = [p for p in plans if p.feasible]
-    evaluated_ids = [p.plan_id for p in feasible]
     budget_dict = budget.model_dump()
 
     if not feasible:
@@ -86,7 +85,7 @@ def evaluate_gate(
             selected_plan_id=None,
             reasons=["no feasible plan exists; execution is blocked"],
             risk_budget=budget_dict,
-            evaluated_plan_ids=evaluated_ids,
+            evaluated_plan_ids=[],
         )
 
     eval_by_id = {e.plan_id: e for e in evaluations}
@@ -96,6 +95,8 @@ def evaluate_gate(
         if ev is None:
             continue
         scored.append((plan, ev, _violations(plan, ev, budget)))
+
+    evaluated_ids = [p.plan_id for p, _, _ in scored]
 
     if not scored:
         return GateDecision(
@@ -144,8 +145,10 @@ def evaluate_gate(
             evaluated_plan_ids=evaluated_ids,
         )
 
-    # No plan passed the hard constraints.
-    if all(_is_severe(ev) for _, ev, _ in scored):
+    # No plan passed the hard constraints: exclude severely unsafe plans
+    # before selecting the least-bad candidate for human review.
+    non_severe = [pev for pev in scored if not _is_severe(pev[1])]
+    if not non_severe:
         return GateDecision(
             outcome=GateOutcome.BLOCK,
             selected_plan_id=None,
@@ -158,7 +161,7 @@ def evaluate_gate(
         )
 
     least_bad_plan, least_bad_ev, least_bad_violations = min(
-        scored, key=lambda pev: selection_score(pev[1])
+        non_severe, key=lambda pev: selection_score(pev[1])
     )
     reasons = [
         "no plan passes all risk constraints",

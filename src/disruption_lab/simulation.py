@@ -68,10 +68,8 @@ def simulate_plan_scenario(
         n.id: simpy.Resource(env, capacity=max(1, n.dock_capacity))
         for n in network.nodes
     }
-    vehicles = simpy.Resource(env, capacity=max(1, len(plan.assignments)))
-    _ = vehicles  # vehicle sequencing is modelled per-vehicle below
 
-    arrival_records: list[tuple[str, float, float]] = []  # target, qty, arrival
+    arrival_records: list[tuple[str, float, float]] = []  # target, qty, arrival_abs
     busy_time: dict[str, float] = defaultdict(float)
     transport_cost = 0.0
 
@@ -80,6 +78,11 @@ def simulate_plan_scenario(
         by_vehicle[assignment.vehicle_id].append(assignment)
     for assigns in by_vehicle.values():
         assigns.sort(key=lambda a: (a.priority, a.departure_offset_hours))
+
+    # Only a single affected vehicle breaks down during VEHICLE_BREAKDOWN.
+    broken_vehicle_id: str | None = None
+    if scenario.disruption_type is DisruptionType.VEHICLE_BREAKDOWN and by_vehicle:
+        broken_vehicle_id = sorted(by_vehicle.keys())[0]
 
     def vehicle_process(vehicle_id: str, assigns: list):
         nonlocal transport_cost
@@ -107,15 +110,22 @@ def simulate_plan_scenario(
                 scenario.disruption_type is DisruptionType.ROUTE_BLOCKAGE
                 and a.edge_id in affected_direct_edges
             ):
-                elapsed = env.now
-                remaining = max(0.0, scenario.duration_hours - elapsed)
+                # Blockage clears at network.current_time_hours + scenario.duration_hours.
+                now_abs = network.current_time_hours + env.now
+                clearance_abs = network.current_time_hours + scenario.duration_hours
+                remaining = max(0.0, clearance_abs - now_abs)
                 travel += remaining
-            if scenario.disruption_type is DisruptionType.VEHICLE_BREAKDOWN and first:
+            if (
+                scenario.disruption_type is DisruptionType.VEHICLE_BREAKDOWN
+                and first
+                and vehicle_id == broken_vehicle_id
+            ):
                 travel += scenario.duration_hours * scenario.severity * 0.5
             yield env.timeout(travel)
             busy_time[vehicle_id] += travel
             transport_cost += edge.cost_per_trip
-            arrival_records.append((a.target_node_id, a.quantity_units, env.now))
+            arrival_abs = network.current_time_hours + env.now
+            arrival_records.append((a.target_node_id, a.quantity_units, arrival_abs))
             first = False
 
     for vehicle_id, assigns in by_vehicle.items():
@@ -130,7 +140,7 @@ def simulate_plan_scenario(
     delivered_by_target: dict[str, float] = defaultdict(float)
     weighted_delay_sum = 0.0
     delivered_total = 0.0
-    for target_id, qty, arrival in arrival_records:
+    for target_id, qty, arrival_abs in arrival_records:
         remaining_demand = max(
             0.0,
             scenario_demand.get(target_id, 0.0) - delivered_by_target[target_id],
@@ -139,12 +149,18 @@ def simulate_plan_scenario(
         delivered_by_target[target_id] += effective_qty
         delivered_total += effective_qty
         deadline = network.node_by_id(target_id).deadline_hours
-        delay = max(0.0, arrival - deadline) if deadline is not None else 0.0
+        delay = max(0.0, arrival_abs - deadline) if deadline is not None else 0.0
         weighted_delay_sum += effective_qty * delay
 
     total_demand = sum(scenario_demand.values())
     unmet = max(0.0, total_demand - delivered_total)
-    weighted_delay = weighted_delay_sum / delivered_total if delivered_total > 0 else 0.0
+    if delivered_total > 0:
+        weighted_delay = weighted_delay_sum / delivered_total
+    elif total_demand > 0:
+        # Total delivery failure must not report 0.0 delay (which masks tail risk).
+        weighted_delay = max(TAIL_DELAY_THRESHOLD_HOURS + 1.0, scenario.duration_hours)
+    else:
+        weighted_delay = 0.0
     service = delivered_total / total_demand if total_demand > 0 else 1.0
 
     vehicle_time_cost = sum(

@@ -42,12 +42,11 @@ def _paths(network: NetworkState, source_id: str, target_id: str) -> list[list[E
         if edge.source == source_id and edge.target == target_id:
             paths.append([edge])
     for first in network.edges:
-        if first.source != source_id:
+        if first.source != source_id or first.target == target_id:
             continue
         for second in network.edges:
             if second.source == first.target and second.target == target_id:
-                if first.target != target_id or first.source != second.source:
-                    paths.append([first, second])
+                paths.append([first, second])
     return paths
 
 
@@ -139,51 +138,88 @@ def _est_trip_cost(network: NetworkState, edge: Edge, vehicle_id: str) -> float:
     return edge.cost_per_trip + hourly * edge.travel_mean_hours
 
 
-def solve_vehicle_assignment(
+def _est_path_cost(network: NetworkState, path: list[Edge], vehicle_id: str) -> float:
+    """Estimate total cost across all legs of a single- or multi-hop path."""
+    return sum(_est_trip_cost(network, edge, vehicle_id) for edge in path)
+
+
+def _solve_greedy(
+    network: NetworkState,
+    stores: list[str],
+    demands: dict[str, float],
+    path_by_store: dict[str, list[Edge]],
+    vehicles: list,
+    feasible: dict[tuple[str, str], bool],
+) -> dict[str, str] | None:
+    remaining = {v.id: v.capacity_units for v in vehicles}
+    assignment: dict[str, str] = {}
+    for store in stores:
+        candidates = [
+            v
+            for v in vehicles
+            if feasible[v.id, store] and remaining[v.id] >= demands[store]
+        ]
+        if not candidates:
+            return None
+        path = path_by_store[store]
+        best = min(candidates, key=lambda v: _est_path_cost(network, path, v.id))
+        assignment[store] = best.id
+        remaining[best.id] -= demands[store]
+    return assignment
+
+
+def solve_vehicle_assignment_with_backend(
     network: NetworkState,
     demands: dict[str, float],
     path_by_store: dict[str, list[Edge]],
-) -> dict[str, str] | None:
-    """Assign each store to one vehicle minimising estimated trip cost.
+) -> tuple[dict[str, str] | None, str]:
+    """Assign each store to one vehicle minimising total path cost.
 
-    Uses OR-Tools CP-SAT when available, then PuLP/CBC, then greedy
-    enumeration. Returns {store_id: vehicle_id} or None if infeasible.
+    Tries OR-Tools CP-SAT, then PuLP/CBC, then greedy enumeration.
+    Returns ``(assignment_or_none, actual_backend_used)``.
     """
     stores = [s for s, d in demands.items() if d > 0]
     vehicles = [v for v in network.vehicles if v.capacity_units > 0]
     if not stores or not vehicles:
-        return None
+        return None, "enumeration"
     feasible = {
         (v.id, s): v.capacity_units >= demands[s]
         for v in vehicles
         for s in stores
     }
     if not all(any(feasible[v.id, s] for v in vehicles) for s in stores):
-        return None
+        return None, "enumeration"
 
-    backend = solver_backend()
-    if backend == "ortools":
+    try:
         result = _solve_ortools(network, demands, path_by_store, vehicles, feasible)
         if result is not None:
-            return result
-    if backend in {"ortools", "pulp"}:
+            return result, "ortools"
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    try:
         result = _solve_pulp(network, demands, path_by_store, vehicles, feasible)
         if result is not None:
-            return result
-    # Greedy enumeration fallback.
-    remaining = {v.id: v.capacity_units for v in vehicles}
-    assignment: dict[str, str] = {}
-    for store in stores:
-        candidates = [
-            v for v in vehicles if feasible[v.id, store] and remaining[v.id] >= demands[store]
-        ]
-        if not candidates:
-            return None
-        edge = path_by_store[store][-1]
-        best = min(candidates, key=lambda v: _est_trip_cost(network, edge, v.id))
-        assignment[store] = best.id
-        remaining[best.id] -= demands[store]
-    return assignment
+            return result, "pulp"
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    result = _solve_greedy(network, stores, demands, path_by_store, vehicles, feasible)
+    return result, "enumeration"
+
+
+def solve_vehicle_assignment(
+    network: NetworkState,
+    demands: dict[str, float],
+    path_by_store: dict[str, list[Edge]],
+) -> dict[str, str] | None:
+    """Assign each store to one vehicle minimising estimated path cost."""
+    result, _ = solve_vehicle_assignment_with_backend(network, demands, path_by_store)
+    return result
 
 
 def _solve_ortools(network, demands, path_by_store, vehicles, feasible):
@@ -205,7 +241,7 @@ def _solve_ortools(network, demands, path_by_store, vehicles, feasible):
             <= int(round(v.capacity_units * scale))
         )
     objective = sum(
-        x[v.id, s] * int(round(_est_trip_cost(network, path_by_store[s][-1], v.id) * scale))
+        x[v.id, s] * int(round(_est_path_cost(network, path_by_store[s], v.id) * scale))
         for v in vehicles
         for s in demands
         if (v.id, s) in x
@@ -241,7 +277,7 @@ def _solve_pulp(network, demands, path_by_store, vehicles, feasible):
             <= v.capacity_units
         )
     prob += pulp.lpSum(
-        x[v.id, s] * _est_trip_cost(network, path_by_store[s][-1], v.id)
+        x[v.id, s] * _est_path_cost(network, path_by_store[s], v.id)
         for v in vehicles
         for s in demands
         if (v.id, s) in x
@@ -284,6 +320,40 @@ def _make_plan(
     )
 
 
+def _baseline_assignments_for_unaffected(
+    network: NetworkState,
+    source_id: str,
+    unaffected_stores: list[Node],
+    vehicles: list,
+    path_assignments_fn,
+) -> list[ShipmentAssignment]:
+    """Build baseline delivery assignments for stores not targeted by the disruption.
+
+    Ensures template/heuristic plans cover the full network consistently with
+    the solver plan so benchmark comparisons remain fair.
+    """
+    if not unaffected_stores or not vehicles:
+        return []
+    out: list[ShipmentAssignment] = []
+    # Assign unaffected stores on their cheapest usable path, round-robin over
+    # vehicles that have enough capacity for the store demand.
+    veh_load: dict[str, float] = {v.id: 0.0 for v in vehicles}
+    for idx, store in enumerate(unaffected_stores):
+        options = _paths(network, source_id, store.id)
+        if not options:
+            continue
+        usable = [p for p in options if all(not e.blocked for e in p)] or options
+        path = min(usable, key=lambda p: sum(e.cost_per_trip for e in p))
+        eligible = [v for v in vehicles if v.capacity_units >= store.demand_units]
+        if not eligible:
+            continue
+        # Prefer least-loaded eligible vehicle for realistic fleet balance.
+        veh = min(eligible, key=lambda v: (veh_load[v.id], _est_path_cost(network, path, v.id)))
+        veh_load[veh.id] += store.demand_units
+        out.extend(path_assignments_fn(path, veh.id, store.demand_units, offset=0.0, priority=3 + idx))
+    return out
+
+
 def generate_plans(
     signal: ProbabilisticSignal,
     network: NetworkState,
@@ -292,8 +362,11 @@ def generate_plans(
 ) -> list[RecoveryPlan]:
     """Generate parameterized feasible recovery plans.
 
-    Infeasible candidates are filtered out; when ``diagnostics`` is supplied,
-    the reasons for every filtered candidate are appended to it.
+    Every template plan covers the full network by pairing its recovery action
+    for the disrupted store with baseline deliveries for unaffected stores,
+    keeping comparisons against the solver plan fair. Infeasible candidates are
+    filtered out; when ``diagnostics`` is supplied, every rejection reason is
+    appended to it.
     """
     plans: list[RecoveryPlan] = []
     sources = _sources_with_inventory(network)
@@ -309,6 +382,7 @@ def generate_plans(
     target = next((n for n in stores if n.id == affected), None) or max(
         stores, key=lambda n: n.demand_units
     )
+    unaffected_stores = [n for n in stores if n.id != target.id]
     demand = target.demand_units
     node_tag = target.id
     direct = _direct_edge(network, source.id, target.id)
@@ -333,46 +407,57 @@ def generate_plans(
             )
         return out
 
-    def add(plan: RecoveryPlan | None) -> None:
-        if plan is not None and len(plans) < max_plans:
+    baseline = _baseline_assignments_for_unaffected(
+        network, source.id, unaffected_stores, vehicles, path_assignments
+    )
+
+    # Reserve 1 slot so the solver plan is never dropped by max_plans.
+    template_cap = max(0, max_plans - 1) if max_plans > 0 else 0
+
+    def add_template(plan: RecoveryPlan | None) -> None:
+        if plan is not None and len(plans) < template_cap:
             plans.append(plan)
 
     # Wait plans on the direct edge, departing after expected clearance.
     if direct is not None:
         for veh in vehicles:
             if veh.capacity_units >= demand:
-                add(_make_plan(
+                add_template(_make_plan(
                     f"wait_{node_tag}_{veh.id}",
                     "wait",
-                    path_assignments([direct], veh.id, demand, offset=round(duration, 3)),
+                    [*path_assignments([direct], veh.id, demand, offset=round(duration, 3)), *baseline],
                     0.0, network, diagnostics, allow_blocked_edge=True,
                 ))
-        add(_make_plan(
-            f"wait_{node_tag}_early",
-            "wait",
-            path_assignments(
-                [direct], vehicles[0].id, demand, offset=round(duration / 2, 3)
-            ),
-            0.0, network, diagnostics, allow_blocked_edge=True,
-        ))
+        if vehicles and vehicles[0].capacity_units >= demand:
+            add_template(_make_plan(
+                f"wait_{node_tag}_early",
+                "wait",
+                [
+                    *path_assignments(
+                        [direct], vehicles[0].id, demand, offset=round(duration / 2, 3)
+                    ),
+                    *baseline,
+                ],
+                0.0, network, diagnostics, allow_blocked_edge=True,
+            ))
 
     # Reroute plans through the alternate path, per vehicle.
     if alt_path is not None:
         for veh in vehicles:
             if veh.capacity_units >= demand:
-                add(_make_plan(
+                add_template(_make_plan(
                     f"reroute_{node_tag}_{veh.id}",
                     "reroute",
-                    path_assignments(alt_path, veh.id, demand),
+                    [*path_assignments(alt_path, veh.id, demand), *baseline],
                     0.0, network, diagnostics,
                 ))
 
     # Backup-vehicle plan on the direct edge.
     if direct is not None and _backup_capacity(network) >= demand:
-        add(_make_plan(
+        add_template(_make_plan(
             f"backup_{node_tag}",
             "backup_vehicle",
-            path_assignments([direct], BACKUP_VEHICLE_ID, demand),
+            [*path_assignments([direct], BACKUP_VEHICLE_ID, demand), *baseline],
             network.backup_vehicle_cost, network, diagnostics, use_backup=True,
         ))
 
@@ -382,12 +467,13 @@ def generate_plans(
         for frac in (0.25, 0.5, 0.75):
             q1, q2 = demand * frac, demand * (1 - frac)
             if q1 <= v1.capacity_units and q2 <= v2.capacity_units:
-                add(_make_plan(
+                add_template(_make_plan(
                     f"split_{node_tag}_{frac:.2f}",
                     "split_shipment",
                     [
                         *path_assignments([direct], v1.id, q1, priority=1),
                         *path_assignments([direct], v2.id, q2, priority=2),
+                        *baseline,
                     ],
                     0.0, network, diagnostics, split_fraction=frac,
                 ))
@@ -398,12 +484,13 @@ def generate_plans(
         for frac in (0.25, 0.5, 0.75):
             q1, q2 = demand * frac, demand * (1 - frac)
             if q1 <= v1.capacity_units and q2 <= v2.capacity_units:
-                add(_make_plan(
+                add_template(_make_plan(
                     f"combined_{node_tag}_{frac:.2f}",
                     "combined",
                     [
                         *path_assignments([direct], v1.id, q1, priority=1),
                         *path_assignments(alt_path, v2.id, q2, priority=2),
+                        *baseline,
                     ],
                     0.0, network, diagnostics, split_fraction=frac,
                 ))
@@ -413,12 +500,13 @@ def generate_plans(
         frac = 0.5
         q1, q2 = demand * frac, demand * (1 - frac)
         if q1 <= _backup_capacity(network) and q2 <= vehicles[0].capacity_units:
-            add(_make_plan(
+            add_template(_make_plan(
                 f"combined_backup_{node_tag}_{frac:.2f}",
                 "combined",
                 [
                     *path_assignments([direct], BACKUP_VEHICLE_ID, q1, priority=1),
                     *path_assignments(alt_path, vehicles[0].id, q2, priority=2),
+                    *baseline,
                 ],
                 network.backup_vehicle_cost, network, diagnostics,
                 use_backup=True, split_fraction=frac,
@@ -438,16 +526,20 @@ def generate_plans(
             usable, key=lambda p: sum(e.cost_per_trip for e in p)
         )
     if path_by_store:
-        solved = solve_vehicle_assignment(network, demands, path_by_store)
+        solved, actual_backend = solve_vehicle_assignment_with_backend(
+            network, demands, path_by_store
+        )
         if solved is not None:
             assigns: list[ShipmentAssignment] = []
             for store_id, vehicle_id in solved.items():
                 assigns.extend(
                     path_assignments(path_by_store[store_id], vehicle_id, demands[store_id])
                 )
-            add(_make_plan(
-                f"solver_{solver_backend()}", "reroute", assigns, 0.0, network, diagnostics
-            ))
+            solver_plan = _make_plan(
+                f"solver_{actual_backend}", "reroute", assigns, 0.0, network, diagnostics
+            )
+            if solver_plan is not None and len(plans) < max_plans:
+                plans.append(solver_plan)
         elif diagnostics is not None:
             diagnostics.append("solver: no feasible vehicle assignment")
 

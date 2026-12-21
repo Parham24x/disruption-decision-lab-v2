@@ -28,9 +28,11 @@ _CHAR_TRANSLATION = {
     ord("\u0625"): "\u0627",  # إ -> ا
     ord("\u0622"): "\u0627",  # آ -> ا
     ord("\u0624"): "\u0648",  # ؤ -> و
+    ord("\u0626"): "\u06cc",  # ئ -> ی
     ord("\u0649"): "\u06cc",  # ى -> ی
-    ord("\u0640"): "",  # tatweel
-    ord("\u200c"): " ",  # ZWNJ -> space
+    ord("\u0621"): "",        # ء -> remove isolated hamza
+    ord("\u0640"): "",        # tatweel
+    ord("\u200c"): " ",       # ZWNJ -> space
     ord("\u200f"): "",
     ord("\u200e"): "",
 }
@@ -39,7 +41,22 @@ _CHAR_TRANSLATION = {
 def normalize_text(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
     text = text.translate(_DIGIT_TRANSLATION).translate(_CHAR_TRANSLATION)
+    text = re.sub(r"\s+", " ", text)
     return text.lower().strip()
+
+
+def _find_term_spans(text: str, phrase: str) -> list[tuple[int, int]]:
+    """Return Unicode word-boundary-safe match spans for ``phrase`` in ``text``."""
+    pattern = rf"(?<!\w){re.escape(phrase)}(?!\w)"
+    return [m.span() for m in re.finditer(pattern, text, flags=re.UNICODE)]
+
+
+def _contains_term(text: str, phrase: str) -> bool:
+    return bool(_find_term_spans(text, phrase))
+
+
+def _spans_overlap(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
 
 
 # --------------------------------------------------------------------------
@@ -113,7 +130,10 @@ def _parse_fa_number(tokens: list[str], start: int) -> tuple[float, int] | None:
 
 def _parse_en_number(tokens: list[str], start: int) -> tuple[float, int] | None:
     if tokens[start] == "half":
-        return 0.5, start + 1
+        end = start + 1
+        if end < len(tokens) and tokens[end] in {"a", "an"}:
+            end += 1
+        return 0.5, end
     total = 0.0
     current = 0.0
     seen = False
@@ -197,20 +217,22 @@ _FA_NODE_LETTERS = {"الف": "A", "ب": "B", "ج": "C", "د": "D", "ه": "H"}
 _FA_SINGLE_LETTER = {"ب": "B", "ج": "C", "د": "D", "ه": "H"}
 
 
-def _extract_node(text: str) -> str | None:
-    m = re.search(r"\bstore\s+([a-dh])\b", text)
+def _extract_node(norm_text: str, raw_text: str | None = None) -> str | None:
+    m = re.search(r"\bstore\s+([a-dh])\b", norm_text)
     if m:
         return m.group(1).upper()
-    m = re.search(r"(?:فروشگاه|انبار|مخزن)\s+(الف|ب|ج|د|ه)\b", text)
+    m = re.search(r"(?:فروشگاه|انبار|مخزن)\s+(الف|ب|ج|د|ه)(?!\w)", norm_text)
     if m:
         return _FA_NODE_LETTERS[m.group(1)]
-    m = re.search(r"\bnode\s+([a-dh])\b", text)
+    m = re.search(r"\bnode\s+([a-dh])\b", norm_text)
     if m:
         return m.group(1).upper()
-    # Bare single-letter node ids such as "store B" already handled; also " B " tokens.
-    for tok in re.findall(r"[A-Za-z]+", text):
-        if len(tok) == 1 and tok.upper() in "ABCDH" and tok.isupper():
-            return tok.upper()
+    # Bare single-letter node ids such as " B " must be checked on the original
+    # (un-lowercased) text so lowercase articles like "a" are not misread.
+    source = raw_text if raw_text is not None else norm_text
+    for tok in re.findall(r"[A-Za-z]+", source):
+        if len(tok) == 1 and tok in "ABCDH":
+            return tok
     return None
 
 
@@ -225,12 +247,15 @@ _SEVERITY_WORDS: list[tuple[list[str], float]] = [
     (["متوسط", "moderate", "medium"], 0.50),
     (["کم", "جزئی", "خفیف", "minor", "light", "low", "slight", "small"], 0.25),
 ]
+_NORMALIZED_SEVERITY_WORDS = [
+    ([normalize_text(w) for w in words], value) for words, value in _SEVERITY_WORDS
+]
 
 
 def _extract_severity(text: str) -> tuple[float, float]:
     best: float | None = None
-    for words, value in _SEVERITY_WORDS:
-        if any(w in text for w in words):
+    for words, value in _NORMALIZED_SEVERITY_WORDS:
+        if any(_contains_term(text, w) for w in words):
             best = value if best is None else max(best, value)
     if best is None:
         return 0.45, 0.20
@@ -238,11 +263,10 @@ def _extract_severity(text: str) -> tuple[float, float]:
 
 
 # --------------------------------------------------------------------------
-# Type evidence
+# Type evidence & negation
 # --------------------------------------------------------------------------
 
-# phrase -> weight; plain words -> weight 1
-_TYPE_KEYWORDS: dict[DisruptionType, list[tuple[str, float]]] = {
+_TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
     DisruptionType.ROUTE_BLOCKAGE: [
         ("مسدود", 1.5), ("بسته است", 1.5), ("ترافیک سنگین", 1.5), ("ترافیک", 1.0),
         ("انسداد", 1.5), ("راه بسته", 1.5), ("blocked", 1.5), ("blockage", 1.5),
@@ -268,11 +292,54 @@ _TYPE_KEYWORDS: dict[DisruptionType, list[tuple[str, float]]] = {
     ],
 }
 
-_NONE_PHRASES = [
+# Normalize and deduplicate keyword phrases while keeping longest-first order
+# so overlapping sub-phrases (e.g. "ترافیک" inside "ترافیک سنگین") are not
+# double-counted.
+_TYPE_KEYWORDS: dict[DisruptionType, list[tuple[str, float]]] = {}
+for _dtype, _pairs in _TYPE_KEYWORDS_RAW.items():
+    _dedup: dict[str, float] = {}
+    for _phrase, _weight in _pairs:
+        _norm_phrase = normalize_text(_phrase)
+        _dedup[_norm_phrase] = max(_dedup.get(_norm_phrase, 0.0), _weight)
+    _TYPE_KEYWORDS[_dtype] = sorted(
+        _dedup.items(), key=lambda kv: (-len(kv[0]), -kv[1])
+    )
+
+_NONE_PHRASES_RAW = [
     "مشکلی نیست", "مشکل نیست", "اختلالی نیست", "بدون اختلال", "همه چیز عادی",
     "همه‌چیز عادی", "وضعیت عادی", "مسدود نیست", "بسته نیست", "خراب نیست",
+    "تاخیری نیست", "تأخیری نیست", "افزایش تقاضا نیست", "باز است",
     "no disruption", "no problem", "operating normally", "all clear",
-    "is fine", "no longer blocked", "not blocked",
+    "is fine", "no longer blocked", "not blocked", "is not blocked",
+    "route is clear", "no delay", "not broken", "no breakdown",
+]
+_NONE_PHRASES = list(dict.fromkeys(normalize_text(p) for p in _NONE_PHRASES_RAW))
+
+# Explicit negated disruption patterns -> disruption type to suppress.
+_NEGATION_PATTERNS_RAW: list[tuple[str, DisruptionType]] = [
+    ("مسدود نیست", DisruptionType.ROUTE_BLOCKAGE),
+    ("بسته نیست", DisruptionType.ROUTE_BLOCKAGE),
+    ("ترافیک نیست", DisruptionType.ROUTE_BLOCKAGE),
+    ("انسداد نیست", DisruptionType.ROUTE_BLOCKAGE),
+    ("خراب نیست", DisruptionType.VEHICLE_BREAKDOWN),
+    ("از کار نیفتاده", DisruptionType.VEHICLE_BREAKDOWN),
+    ("تاخیری نیست", DisruptionType.SUPPLIER_DELAY),
+    ("تأخیری نیست", DisruptionType.SUPPLIER_DELAY),
+    ("افزایش تقاضا نیست", DisruptionType.DEMAND_SURGE),
+    ("not blocked", DisruptionType.ROUTE_BLOCKAGE),
+    ("is not blocked", DisruptionType.ROUTE_BLOCKAGE),
+    ("no longer blocked", DisruptionType.ROUTE_BLOCKAGE),
+    ("no blockage", DisruptionType.ROUTE_BLOCKAGE),
+    ("not closed", DisruptionType.ROUTE_BLOCKAGE),
+    ("no traffic", DisruptionType.ROUTE_BLOCKAGE),
+    ("not broken", DisruptionType.VEHICLE_BREAKDOWN),
+    ("no breakdown", DisruptionType.VEHICLE_BREAKDOWN),
+    ("no supplier delay", DisruptionType.SUPPLIER_DELAY),
+    ("no delay", DisruptionType.SUPPLIER_DELAY),
+    ("no demand surge", DisruptionType.DEMAND_SURGE),
+]
+_NEGATION_PATTERNS = [
+    (normalize_text(p), dtype) for p, dtype in _NEGATION_PATTERNS_RAW
 ]
 
 _DEFAULT_DURATION = {
@@ -290,20 +357,38 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     raw = text
     norm = normalize_text(text)
 
+    negated_types: set[DisruptionType] = set()
+    negated_spans: list[tuple[int, int]] = []
+    for phrase, dtype in _NEGATION_PATTERNS:
+        spans = _find_term_spans(norm, phrase)
+        if spans:
+            negated_types.add(dtype)
+            negated_spans.extend(spans)
+
     scores: dict[DisruptionType, float] = {t: 0.0 for t in DisruptionType}
     for dtype, keywords in _TYPE_KEYWORDS.items():
+        if dtype in negated_types:
+            continue
+        matched_spans: list[tuple[int, int]] = []
         for phrase, weight in keywords:
-            if phrase in norm:
+            spans = _find_term_spans(norm, phrase)
+            for sp in spans:
+                if any(_spans_overlap(sp, prev) for prev in matched_spans):
+                    continue
+                if any(_spans_overlap(sp, neg) for neg in negated_spans):
+                    continue
+                matched_spans.append(sp)
                 scores[dtype] += weight
+                break
 
-    none_hit = any(p in norm for p in _NONE_PHRASES)
+    none_hit = any(_contains_term(norm, p) for p in _NONE_PHRASES) or bool(negated_types)
     disruption_total = sum(scores[t] for t in _TYPE_KEYWORDS)
     if none_hit and disruption_total == 0:
         scores[DisruptionType.NONE] = 3.0
     elif none_hit:
         scores[DisruptionType.NONE] = 1.0
 
-    node = _extract_node(norm)
+    node = _extract_node(norm, raw_text=raw)
     severity_mean, severity_sd = _extract_severity(norm)
     duration = _extract_duration_hours(norm)
 
