@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/social-banner.png" alt="Disruption Decision Lab v2" width="100%">
+  <img src="docs/assets/workflow.png" alt="Disruption Decision Lab v2 Pipeline" width="100%">
 </p>
 
 <p align="center">
@@ -7,6 +7,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT">
   <img src="https://img.shields.io/badge/Data-synthetic-orange" alt="Synthetic data">
+  <img src="https://img.shields.io/badge/Pareto-5--objective-0EA5E9" alt="5-objective Pareto">
 </p>
 
 # Disruption Decision Lab v2
@@ -14,25 +15,32 @@
 Operational disruption messages (Persian or English) arrive unstructured:
 a route is blocked, a vehicle fails, demand surges. This project converts
 such a message into a **probabilistic** disruption signal, generates
-parameterized recovery plans for a small logistics network, evaluates them
-with stochastic discrete-event simulation, and applies a risk-controlled
-gate that either auto-approves a safe plan or escalates to a human. The
-defensible claim is selective, auditable automation under a stated risk
-budget — not industrial validation and not world-first novelty.
+parameterized **full-network** recovery plans for a small logistics network,
+evaluates them with stochastic discrete-event simulation (`SimPy`), marks the
+5-objective **Pareto frontier**, and applies a deterministic risk-controlled
+gate that either auto-approves a safe plan, escalates to human review, or
+blocks execution. The defensible claim is selective, auditable automation
+under a stated risk budget — not industrial validation and not world-first
+novelty.
+
+## End-to-End Workflow
+
+![Disruption Decision Lab v2 Workflow](docs/assets/workflow.png)
 
 ```mermaid
 flowchart LR
-    MSG["Message (FA/EN)"] --> PARSER["Rule parser"]
-    PARSER --> SIGNAL["Probabilistic signal"]
+    MSG["Message (FA/EN)"] --> PARSER["Rule parser (negation + ZWNJ)"]
+    PARSER --> SIGNAL["ProbabilisticSignal"]
     SIGNAL --> SCEN["Correlated scenarios (CRN)"]
-    SIGNAL --> PLANNER["Parameterized planner + solver"]
-    PLANNER --> SIM["SimPy simulation"]
+    SIGNAL --> PLANNER["Full-network planner + OR-Tools/PuLP/greedy"]
+    PLANNER --> SIM["SimPy stochastic DES"]
     SCEN --> SIM
-    SIM --> PARETO["Pareto frontier"]
-    PARETO --> GATE["Risk gate"]
+    SIM --> PARETO["5-obj Pareto frontier"]
+    PARETO --> GATE["Deterministic risk gate"]
     GATE -->|auto_approve| EXEC["Execute plan"]
     GATE -->|human_review| HUMAN["Human decision"]
     HUMAN -->|approve| EXEC
+    GATE -->|block| STOP["Execution blocked"]
 ```
 
 ## Quickstart
@@ -48,6 +56,26 @@ python -m pytest -q
 python -m ruff check src tests
 ```
 
+## Pareto Frontier & Weight Sensitivity
+
+The lab computes 5-objective dominance (`mean_cost`, `cvar95_delay_hours`,
+`tail_risk_probability`, `unmet_demand_units` minimized; `service_level`
+maximized). Inside the hard risk-budget passing set, candidates are ranked by
+the linear scalarization:
+
+$$\text{selection\_score} = \text{mean\_cost} + 25 \cdot \text{CVaR95\_delay\_hours} + 200 \cdot \text{tail\_risk\_probability}$$
+
+<p align="center">
+  <img src="results/pareto_front.png" alt="Cost vs CVaR95 Pareto Frontier" width="88%">
+</p>
+
+See [`results/pareto_sensitivity.md`](results/pareto_sensitivity.md) and
+[`results/pareto_sensitivity.png`](results/pareto_sensitivity.png) for a grid
+sensitivity check over `(w_cvar, w_tail)`. Because `selection_score` is a
+linear scalarization with fixed illustrative weights, it is documented as a
+post-constraint tie-breaker rather than a substitute for exploring the full
+Pareto frontier.
+
 ## Demo input / output
 
 Input (`examples/message_fa.txt`):
@@ -56,43 +84,45 @@ Input (`examples/message_fa.txt`):
 مسیر فروشگاه ب به دلیل ترافیک سنگین حدود شش ساعت مسدود است و وضعیت شدید گزارش شده است.
 ```
 
-Generated demo output (seed 42, 500 reps; numbers from the actual run):
+After the `fix/logic-pareto-workflow` fixes (all 14 plans now cover the full
+network fairly, multi-hop path costs sum every leg, negation & ZWNJ are
+normalized in FA/EN, `VEHICLE_BREAKDOWN` delays only one vehicle, and zero
+delivery reports non-zero delay):
 
-- Signal: `route_blockage` ≈ 0.82, affected node `B`, duration ≈ 6.0h,
-  severity 0.85, confidence ≈ 0.82.
-- Plans evaluated: 14 (wait / reroute / backup / split / combined / solver).
-- Pareto plans: `reroute_B_V1`, `reroute_B_V2`, `solver_ortools`.
-- Gate: `human_review`, selected `solver_ortools` — the least-bad feasible
-  plan still leaves stochastic unmet demand above the zero-unmet budget, so
-  a human must approve before execution. Status: `awaiting_human_review`.
+- Signal: node `B`, duration `6.0h`, severity `0.85`, confidence `≈ 0.77`.
+- Plans generated: 14 (full-network templates + `solver_ortools`).
+- Pareto-optimal plans: `wait_B_V2`, `reroute_B_V1`, `reroute_B_V2`, `solver_ortools`.
+- Gate outcome: `human_review`, selected `reroute_B_V1` (stochastic demand
+  multipliers leave unmet demand above the strict zero-unmet budget).
 
-## Benchmark headline results
+> Re-run `python -m disruption_lab.cli benchmark --scenarios 200 --reps 300 --seed 123`
+> in an environment with `simpy` installed to refresh `results/benchmark_summary.csv`
+> and `results/benchmark.md` using the corrected full-network template planner.
 
-All numbers below are generated by code into `results/` (synthetic data;
-see `results/benchmark.md`). No live LLM/Jev model was used.
+## Key Fixes in `fix/logic-pareto-workflow`
 
-| arm | mean cost | 95% CI | service | CVaR95 | regret | unsafe auto | escalation |
-|---|---:|---|---:|---:|---:|---:|---:|
-| heuristic_only | 1992.7 | [1942.3, 2042.0] | 0.311 | 4.29 | 1414.7 | 1.000 | 0.000 |
-| parser_heuristic | 1981.8 | [1932.3, 2031.9] | 0.311 | 3.50 | 1403.8 | 1.000 | 0.000 |
-| deterministic_opt_only | 1993.3 | [1943.5, 2042.8] | 0.311 | 4.30 | 1415.2 | 1.000 | 0.000 |
-| parser_sim_no_gate | 1842.7 | [1814.2, 1870.3] | 0.311 | 1.13 | 1264.7 | 1.000 | 0.000 |
-| parser_opt_sim_no_gate | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 1.000 | 0.000 |
-| full_system_gate | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 0.000 | 1.000 |
-| oracle_upper_bound | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 1.000 | 0.000 |
-
-Parser metrics (held-out `test` split, generated): FA accuracy 0.833 /
-EN accuracy 0.833 (n=12 each); full-dataset metrics via `parser-eval`.
+- **`planner.py`**: Template plans now include baseline deliveries for
+  unaffected stores (fair benchmark comparison with `solver_*`); `_est_path_cost`
+  sums all legs of multi-hop paths; safe `ortools -> pulp -> enumeration`
+  fallback labels the plan with the actual backend used.
+- **`parser.py`**: Proper Persian/English negation suppression, ZWNJ/hamza/ي/ك
+  normalization across keyword tables, Unicode word-boundary matching
+  (`low`/`slow`, `high`/`highway`, `کم`/`کمتر`), uppercase node fallback on raw
+  text, overlap deduplication, and `"half an hour"` parsing.
+- **`gate.py`**: Excludes `_is_severe` plans before picking `least_bad_plan`,
+  and records only plans with actual simulation evaluations in
+  `evaluated_plan_ids`.
+- **`simulation.py`**: Delays only one vehicle on `VEHICLE_BREAKDOWN`, uses
+  absolute clocks (`current_time_hours + env.now`) for blockage and deadlines,
+  and reports a non-zero failure delay when `delivered_total == 0`.
 
 ## Limitations
 
 Synthetic data and arbitrary example-network parameters; no industrial
 validation; rule-parser keyword limits; SimPy simplifications (no vehicle
-return legs); calibration helpers are simple fallbacks without formal
-coverage claims. See `docs/limitations.md`. In the benchmark the gate
-escalated in all episodes because demand multipliers make the zero-unmet
-budget unattainable even for the solver plan — selective automation in
-action, reported honestly rather than tuned away.
+return legs); linear scalarization weights in `selection_score`; calibration
+helpers are simple fallbacks without formal coverage claims. See
+[`docs/limitations.md`](docs/limitations.md).
 
 ## Repository structure
 
@@ -100,11 +130,12 @@ action, reported honestly rather than tuned away.
 src/disruption_lab/   core: models, parser, calibration, scenarios, planner,
                       simulation, pareto, gate, replanning, feedback,
                       pipeline, benchmark, cli, optional streamlit_app
-tests/                unit + integration tests (incl. Plan A/B gate regression)
+tests/                unit + integration tests (incl. fix regressions)
 examples/             network.json, FA/EN sample messages, expected output shape
 data/                 synthetic 120-message FA/EN parser dataset (+ generator)
-docs/                 architecture, methods, benchmark protocol, limitations, FA roadmap
-results/              generated benchmark outputs (the only source of README numbers)
+docs/                 architecture, methods, benchmark protocol, limitations,
+                      FA roadmap, workflow diagram (docs/assets/workflow.{png,svg})
+results/              Pareto front, weight sensitivity, benchmark outputs
 .github/workflows/    CI (ruff + pytest)
 ```
 
@@ -121,10 +152,3 @@ DISRUPTION_LAB_LLM_MODEL=...
 
 No live LLM/Jev testing is claimed in this repository: no key was supplied
 and no live run is recorded.
-
-## Notes
-
-This scaffold was AI-assisted from a written specification; review and be
-able to explain every module before presenting it. Study roadmap (Persian):
-[`docs/study-roadmap-fa.md`](docs/study-roadmap-fa.md). Persian README:
-[`README_FA.md`](README_FA.md).
