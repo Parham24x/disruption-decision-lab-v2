@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="docs/assets/social-banner.png" alt="Disruption Decision Lab v2" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml"><img src="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Data-synthetic-orange" alt="Synthetic data">
+</p>
+
 # آزمایشگاه تصمیم‌گیری اختلال — نسخهٔ ۲
 
 پیام‌های عملیاتی مربوط به اختلال (فارسی یا انگلیسی) معمولاً بدون ساختار می‌رسند: مسیر مسدود است، یک خودرو خراب شده، تقاضا ناگهان بالا رفته است. این پروژه چنین پیامی را به یک **سیگنال احتمالی** اختلال تبدیل می‌کند، پلن‌های بازیابی **پارامتری** برای یک شبکهٔ لجستیک کوچک تولید می‌کند، آن‌ها را با شبیه‌سازی رویدادگسستهٔ تصادفی ارزیابی می‌کند و در نهایت یک گیت کنترل‌ریسک قطعی اعمال می‌کند که یا پلن امن را خودکار تأیید می‌کند یا تصمیم را به انسان ارجاع می‌دهد. ادعای قابل‌دفاع پروژه، خودکارسازی انتخابی و قابل‌ممیزی تصمیم‌های اختلال تحت یک بودجهٔ ریسک مشخص است — نه صحت‌سنجی صنعتی و نه ادعای «اولین در جهان».

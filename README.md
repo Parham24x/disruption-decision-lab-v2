@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="docs/assets/social-banner.png" alt="Disruption Decision Lab v2" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml"><img src="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Data-synthetic-orange" alt="Synthetic data">
+</p>
+
 # Disruption Decision Lab v2
 
 Operational disruption messages (Persian or English) arrive unstructured:
