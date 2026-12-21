@@ -1,5 +1,6 @@
 """Domain-model validation tests (parser tests are added in Phase 2)."""
 
+import csv
 import json
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from disruption_lab.models import (
     ProbabilisticSignal,
     RecoveryPlan,
 )
+from disruption_lab.parser import parse_message
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -126,3 +128,76 @@ def test_infeasible_plan_requires_reasons():
             fixed_cost=0,
             feasible=False,
         )
+
+
+# ---------------------------------------------------------------------------
+# Parser tests (Phase 2)
+# ---------------------------------------------------------------------------
+
+
+def test_parser_persian_route_blockage_sample():
+    text = (EXAMPLES / "message_fa.txt").read_text(encoding="utf-8")
+    signal = parse_message(text)
+    assert signal.top_type is DisruptionType.ROUTE_BLOCKAGE
+    assert signal.affected_node_id == "B"
+    assert signal.duration_mean_hours == pytest.approx(6.0, abs=0.6)
+    assert signal.severity_mean >= 0.8
+    assert abs(sum(signal.type_probabilities.values()) - 1.0) < 1e-6
+
+
+def test_parser_english_route_blockage_sample():
+    text = (EXAMPLES / "message_en.txt").read_text(encoding="utf-8")
+    signal = parse_message(text)
+    assert signal.top_type is DisruptionType.ROUTE_BLOCKAGE
+    assert signal.affected_node_id == "B"
+    assert signal.duration_mean_hours == pytest.approx(6.0, abs=0.6)
+    assert signal.severity_mean >= 0.8
+
+
+def test_parser_ambiguous_message_spreads_mass_and_lowers_confidence():
+    clear = parse_message((EXAMPLES / "message_fa.txt").read_text(encoding="utf-8"))
+    ambiguous = parse_message("مشکلی در مسیر فروشگاه ب پیش آمده است.")
+    assert max(ambiguous.type_probabilities.values()) < 0.72
+    assert ambiguous.confidence < clear.confidence
+
+
+def test_parser_persian_digits_and_word_numbers():
+    sig = parse_message("مسیر فروشگاه الف ۳ ساعت مسدود است.")
+    assert sig.affected_node_id == "A"
+    assert sig.duration_mean_hours == pytest.approx(3.0)
+    sig2 = parse_message("The route to store C is blocked for twelve hours.")
+    assert sig2.affected_node_id == "C"
+    assert sig2.duration_mean_hours == pytest.approx(12.0)
+
+
+def test_parser_minutes_and_days():
+    assert parse_message(
+        "The route to store A is blocked for 90 minutes."
+    ).duration_mean_hours == pytest.approx(1.5)
+    assert parse_message(
+        "مسیر فروشگاه ج دو روز مسدود است."
+    ).duration_mean_hours == pytest.approx(48.0)
+
+
+def test_parser_no_disruption_message():
+    sig = parse_message("در مسیر فروشگاه ب هیچ مشکلی نیست و همه چیز عادی است.")
+    assert sig.top_type is DisruptionType.NONE
+
+
+def test_parser_unknown_message_not_confident():
+    sig = parse_message("A problem happened but details are not clear.")
+    assert sig.top_type is DisruptionType.UNKNOWN
+    assert sig.confidence <= 0.55
+
+
+def test_parser_dataset_shape():
+    path = Path(__file__).resolve().parents[1] / "data" / "parser_messages_fa_en.csv"
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    assert len(rows) >= 120
+    assert sum(r["language"] == "fa" for r in rows) >= 60
+    assert sum(r["language"] == "en" for r in rows) >= 60
+    assert {r["true_type"] for r in rows} == {
+        "route_blockage", "vehicle_breakdown", "demand_surge",
+        "supplier_delay", "none", "unknown",
+    }
+    assert {r["split"] for r in rows} <= {"train", "validation", "test"}
