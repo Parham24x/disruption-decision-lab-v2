@@ -63,7 +63,9 @@ The lab computes 5-objective dominance (`mean_cost`, `cvar95_delay_hours`,
 maximized). Inside the hard risk-budget passing set, candidates are ranked by
 the linear scalarization:
 
-$$\text{selection\_score} = \text{mean\_cost} + 25 \cdot \text{CVaR95\_delay\_hours} + 200 \cdot \text{tail\_risk\_probability}$$
+```math
+\mathrm{score} = \mathrm{mean\ cost} + 25 \cdot \mathrm{CVaR}_{95}(\mathrm{delay\ [h]}) + 200 \cdot \mathbb{P}(\mathrm{tail\ risk})
+```
 
 <p align="center">
   <img src="results/pareto_front.png" alt="Cost vs CVaR95 Pareto Frontier" width="88%">
