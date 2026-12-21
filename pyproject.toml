@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "disruption-decision-lab-v2"
+version = "0.1.0"
+description = "Probabilistic disruption signal extraction, parameterized planning, SimPy simulation, Pareto analysis and a risk-controlled gate."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Disruption Decision Lab contributors" }]
+dependencies = [
+    "pydantic>=2.5",
+    "simpy>=4.0",
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.4"]
+solver = ["ortools>=9.8", "pulp>=2.8"]
+ui = ["streamlit>=1.35"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]

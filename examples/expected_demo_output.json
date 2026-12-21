@@ -1,0 +1,32 @@
+{
+  "signal": {
+    "type_probabilities": {
+      "route_blockage": 0.82,
+      "vehicle_breakdown": 0.05,
+      "demand_surge": 0.03,
+      "supplier_delay": 0.05,
+      "none": 0.01,
+      "unknown": 0.04
+    },
+    "affected_node_id": "B",
+    "severity_mean": 0.85,
+    "severity_sd": 0.08,
+    "duration_mean_hours": 6.0,
+    "duration_sd_hours": 1.5,
+    "confidence": 0.82,
+    "source": "rules"
+  },
+  "plans_evaluated": 8,
+  "pareto_plan_ids": ["reroute_B", "split_B_0.50", "backup_B"],
+  "gate": {
+    "outcome": "human_review",
+    "selected_plan_id": "split_B_0.50",
+    "reasons": [
+      "selected plan passes cost and service constraints",
+      "tail risk exceeds the auto-approval budget",
+      "human approval required before execution"
+    ]
+  },
+  "status": "awaiting_human_review",
+  "synthetic": true
+}
