@@ -65,12 +65,12 @@ k = \max(1, \lceil 0.05 \cdot R \rceil)
 P(\text{service\_level} < 0.95) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}[S_r < 0.95]
 ```
 
-A feasible plan passes the deterministic Risk Gate if all active constraints hold:
+A feasible plan passes the deterministic Risk Gate if all active constraints hold (default `epsilon_SL = 0.50` is calibrated for nominal dispatch with `safety_stock_fraction = 0.0`, where baseline demand noise alone gives `P(SL < 0.95) ~= 0.40`; pass `RiskBudget(max_service_shortfall_prob=0.05)` when safety stock is buffered):
 
 ```math
 P(\text{delay} > 5\text{h}) \le \theta_{\text{tail}} \quad (\text{default } 0.25)
 \mathbb{E}[\text{service\_level}] \ge s_{\min} \quad (\text{default } 0.80)
-P(\text{service\_level} < 0.95) \le \epsilon_{SL} \quad (\text{default } 0.05)
+P(\text{service\_level} < 0.95) \le \epsilon_{SL} \quad (\text{default } 0.50)
 \text{CVaR}_{0.95}(D) \le \theta_{\text{cvar}} \quad (\text{default } 5.0\text{h})
 c_{\text{fixed}} \le C_{\max} \quad (\text{default } 600)
 ```

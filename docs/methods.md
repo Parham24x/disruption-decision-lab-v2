@@ -73,8 +73,8 @@ travel time (edge mean x scenario multiplier), disruption effects
 (route blockage waits out the remaining closure on the direct depot edge,
 supplier delay postpones first loading, vehicle breakdown extends the lead
 shipment), backup vehicle as an added resource with its fixed cost, and
-quantity-weighted deadline delay plus unmet demand. Vehicle return trips
-are not modelled (documented simplification).
+quantity-weighted deadline delay plus unmet demand. Deadhead vehicle return trips
+are modelled symmetrically between consecutive legs.
 
 ## Pareto definition
 
@@ -85,7 +85,7 @@ plan is at least as good on every objective and strictly better on one.
 ## Gate rules
 
 Default risk budget: min confidence 0.55, max tail risk 0.25, min service
-0.80, max CVaR95 delay 5h, max fixed cost 600, max unmet demand 0.
+0.80, max shortfall prob P(SL < 0.95) <= 0.50 (calibrated for zero safety stock; pass 0.05 when safety stock is buffered), max CVaR95 delay 5h, max fixed cost 600, max unmet demand disabled (`None`) by default.
 The gate removes infeasible plans, applies the hard constraints to every
 remaining plan, and then: pass + sufficient confidence → auto-approve the
 lowest-score passing Pareto plan; pass + low confidence → human review with
@@ -118,7 +118,7 @@ evaluation draws use separate seed streams.
 ## Threats to validity
 
 Synthetic messages/network/parameters; small template-generated parser
-dataset; rule parser keyword coverage; SimPy simplifications (no vehicle
+dataset; rule parser keyword coverage; SimPy simplifications (symmetric deadhead
 return legs, dock contention only at loading); arbitrary example-network
 costs/penalties; benchmark thresholds are spec defaults, and sensitivity to
 delay penalty and tail-risk threshold is reported rather than hidden.

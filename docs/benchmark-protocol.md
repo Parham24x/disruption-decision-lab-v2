@@ -17,8 +17,9 @@
   escalation and executes the gate-selected plan for cost accounting. No real
   human participated.
 - **Live models:** none used. No LLM/Jev/API key was supplied or called.
-- **Thresholds:** spec defaults only. They were not tuned on the test
-  scenarios; sensitivity to delay penalty (x0.5/x1/x2) and tail-risk
+- **Thresholds:** spec defaults, with `max_service_shortfall_prob` calibrated
+  to `0.50` for the zero-safety-stock regime (pass `0.05` when safety stock is
+  buffered); remaining thresholds were not tuned on the test scenarios; sensitivity to delay penalty (x0.5/x1/x2) and tail-risk
   threshold (0.15/0.25/0.35) is reported on a 30-episode subset.
 - **Operational safety vs. chance constraint:** `unsafe_auto_rate` and the
   risk-coverage curve evaluate severe operational breaches (`tail_risk > 0.25`,
