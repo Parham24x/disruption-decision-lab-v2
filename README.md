@@ -8,6 +8,24 @@
 
 </div>
 
+<p align="center">
+  <a href="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml"><img src="https://github.com/Parham24x/disruption-decision-lab-v2/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/OR--Tools-%3E%3D9.8-4285F4?style=flat-square&logo=google&logoColor=white" alt="OR-Tools" />
+  <img src="https://img.shields.io/badge/PuLP-%3E%3D2.8-5A67D8?style=flat-square" alt="PuLP" />
+  <img src="https://img.shields.io/badge/SimPy-%3E%3D4.0-0D9488?style=flat-square" alt="SimPy" />
+  <br />
+  <img src="https://img.shields.io/badge/Pydantic-%3E%3D2.5-E92063?style=flat-square&logo=pydantic&logoColor=white" alt="Pydantic" />
+  <img src="https://img.shields.io/badge/NumPy-%3E%3D1.26-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy" />
+  <img src="https://img.shields.io/badge/Pandas-%3E%3D2.0-150458?style=flat-square&logo=pandas&logoColor=white" alt="Pandas" />
+  <img src="https://img.shields.io/badge/Matplotlib-%3E%3D3.8-11557C?style=flat-square" alt="Matplotlib" />
+  <img src="https://img.shields.io/badge/Streamlit-UI-FF4B4B?style=flat-square&logo=streamlit&logoColor=white" alt="Streamlit" />
+  <img src="https://img.shields.io/badge/pytest-%3E%3D8.0-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" />
+  <img src="https://img.shields.io/badge/Ruff-%3E%3D0.4-D7FF64?style=flat-square&logo=ruff&logoColor=black" alt="Ruff" />
+</p>
+
+
 ![Workflow](docs/assets/workflow.png)
 
 ## Problem
