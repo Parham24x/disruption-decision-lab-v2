@@ -69,7 +69,7 @@
 تابع امتیاز تساوی‌شکن پس از اعمال قیود (هرگز گیت ریسک را دور نمی‌زند):
 
 ```math
-\operatorname{score}(p) = \mathbb{E}[\operatorname{cost}(p)] + 25 \cdot \operatorname{CVaR}_{0.95}(\operatorname{delay}(p)) + 200 \cdot P(\operatorname{delay}(p) > 5\text{h})
+\mathrm{score}(p) = \mathbb{E}[\mathrm{cost}(p)] + 25 \cdot \mathrm{CVaR}_{0.95}(\mathrm{delay}(p)) + 200 \cdot P(\mathrm{delay}(p) > 5\text{h})
 ```
 
 قید شانس پیش‌فرض: `P(service_level < 0.95) <= 0.05`. در صورت `unknown` بودن نوع اختلال یا مشخص نبودن گره آسیب‌دیده، تصمیم به‌صورت اجباری به `human_review` ارجاع داده می‌شود.

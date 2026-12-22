@@ -69,7 +69,7 @@ Full sets, indices, decision variables, objective terms, constraints, weight der
 Post-constraint tie-breaking score (never overrides the Risk Gate):
 
 ```math
-\operatorname{score}(p) = \mathbb{E}[\operatorname{cost}(p)] + 25 \cdot \operatorname{CVaR}_{0.95}(\operatorname{delay}(p)) + 200 \cdot P(\operatorname{delay}(p) > 5\text{h})
+\mathrm{score}(p) = \mathbb{E}[\mathrm{cost}(p)] + 25 \cdot \mathrm{CVaR}_{0.95}(\mathrm{delay}(p)) + 200 \cdot P(\mathrm{delay}(p) > 5\text{h})
 ```
 
 Default chance constraint: `P(service_level < 0.95) <= 0.05`. Mandatory escalation to `human_review` triggers whenever the disruption type is `unknown` or the affected node cannot be identified from the message.
