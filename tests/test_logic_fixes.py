@@ -35,15 +35,59 @@ def _sample_network(current_time_hours: float = 0.0) -> NetworkState:
             Node(id="H", kind="hub", demand_units=0, dock_capacity=2),
         ],
         edges=[
-            Edge(id="D-A", source="D", target="A", travel_mean_hours=2.0, travel_sd_hours=0.4, cost_per_trip=40, capacity_units=100),
-            Edge(id="D-B", source="D", target="B", travel_mean_hours=2.5, travel_sd_hours=0.5, cost_per_trip=50, capacity_units=100),
-            Edge(id="D-C", source="D", target="C", travel_mean_hours=3.0, travel_sd_hours=0.6, cost_per_trip=55, capacity_units=100),
-            Edge(id="D-H", source="D", target="H", travel_mean_hours=1.0, travel_sd_hours=0.2, cost_per_trip=25, capacity_units=100),
-            Edge(id="H-B", source="H", target="B", travel_mean_hours=2.0, travel_sd_hours=0.4, cost_per_trip=45, capacity_units=100),
+            Edge(
+                id="D-A",
+                source="D",
+                target="A",
+                travel_mean_hours=2.0,
+                travel_sd_hours=0.4,
+                cost_per_trip=40,
+                capacity_units=100,
+            ),
+            Edge(
+                id="D-B",
+                source="D",
+                target="B",
+                travel_mean_hours=2.5,
+                travel_sd_hours=0.5,
+                cost_per_trip=50,
+                capacity_units=100,
+            ),
+            Edge(
+                id="D-C",
+                source="D",
+                target="C",
+                travel_mean_hours=3.0,
+                travel_sd_hours=0.6,
+                cost_per_trip=55,
+                capacity_units=100,
+            ),
+            Edge(
+                id="D-H",
+                source="D",
+                target="H",
+                travel_mean_hours=1.0,
+                travel_sd_hours=0.2,
+                cost_per_trip=25,
+                capacity_units=100,
+            ),
+            Edge(
+                id="H-B",
+                source="H",
+                target="B",
+                travel_mean_hours=2.0,
+                travel_sd_hours=0.4,
+                cost_per_trip=45,
+                capacity_units=100,
+            ),
         ],
         vehicles=[
-            Vehicle(id="V1", home_node_id="D", capacity_units=60, available_at_hours=0, cost_per_hour=12),
-            Vehicle(id="V2", home_node_id="D", capacity_units=80, available_at_hours=0, cost_per_hour=15),
+            Vehicle(
+                id="V1", home_node_id="D", capacity_units=60, available_at_hours=0, cost_per_hour=12
+            ),
+            Vehicle(
+                id="V2", home_node_id="D", capacity_units=80, available_at_hours=0, cost_per_hour=15
+            ),
         ],
         current_time_hours=current_time_hours,
         backup_vehicle_cost=180,
@@ -66,7 +110,14 @@ def _signal(node: str = "B", confidence: float = 0.85) -> ProbabilisticSignal:
     )
 
 
-def _ev(plan_id: str, cost: float, cvar: float = 2.0, tail: float = 0.1, service: float = 0.92, unmet: float = 0.0):
+def _ev(
+    plan_id: str,
+    cost: float,
+    cvar: float = 2.0,
+    tail: float = 0.1,
+    service: float = 0.92,
+    unmet: float = 0.0,
+):
     return PlanEvaluation(
         plan_id=plan_id,
         reps=100,
@@ -244,7 +295,9 @@ def test_simulation_vehicle_breakdown_affects_only_one_vehicle():
     res_ok = simulate_plan_scenario(plan, scenario_ok, net)
     # Only V1 gets +3.0h breakdown delay -> cost delta is strictly less than if both broke down.
     v1_delta = net.vehicle_by_id("V1").cost_per_hour * 3.0
-    both_delta = (net.vehicle_by_id("V1").cost_per_hour + net.vehicle_by_id("V2").cost_per_hour) * 3.0
+    both_delta = (
+        net.vehicle_by_id("V1").cost_per_hour + net.vehicle_by_id("V2").cost_per_hour
+    ) * 3.0
     assert (res_bd.cost - res_ok.cost) >= v1_delta - 1e-6
     assert (res_bd.cost - res_ok.cost) < both_delta - 1e-6
 
