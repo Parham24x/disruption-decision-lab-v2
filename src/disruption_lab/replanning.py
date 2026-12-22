@@ -1,9 +1,9 @@
-"""Replanning after a new event, preserving executed assignments."""
+"""Replanning after a new event, tracking completed vs. in-transit shipments."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from disruption_lab.gate import evaluate_gate
+from disruption_lab.gate import RiskBudget, evaluate_gate
 from disruption_lab.models import (
     GateDecision,
     GateOutcome,
@@ -29,6 +29,17 @@ class ReplanOutcome:
     evaluations: list[PlanEvaluation]
     gate: GateDecision
     changes: list[str]
+    completed_assignments: list[ShipmentAssignment] = field(default_factory=list)
+    in_transit_assignments: list[ShipmentAssignment] = field(default_factory=list)
+    in_transit_demand: dict[str, float] = field(default_factory=dict)
+
+
+def _estimated_arrival(
+    assignment: ShipmentAssignment,
+    network: NetworkState,
+) -> float:
+    edge = network.edge_by_id(assignment.edge_id)
+    return network.current_time_hours + assignment.departure_offset_hours + edge.travel_mean_hours
 
 
 def replan(
@@ -37,35 +48,92 @@ def replan(
     updated_network: NetworkState,
     reps: int = 300,
     seed: int = 42,
+    *,
+    current_time_hours: float | None = None,
+    in_transit_assignments: list[ShipmentAssignment] | None = None,
+    risk_budget: RiskBudget | None = None,
+    confidence_threshold: float | None = None,
 ) -> ReplanOutcome:
     """Regenerate plans for remaining demand after a new event message.
 
-    Already-executed assignments are preserved verbatim; only the remaining
-    demand is replanned and re-gated.
+    Distinguishes **completed** deliveries from **in-transit** shipments
+    (issue #20), automatically updates clock and vehicle availability/location
+    states, and accepts a custom ``risk_budget`` (issue #21).
     """
     changes: list[str] = []
-    delivered: dict[str, float] = defaultdict(float)
-    drawn: dict[str, float] = defaultdict(float)
+    temp = updated_network.model_copy(deep=True)
+    eval_time = temp.current_time_hours if current_time_hours is None else current_time_hours
+
+    completed: list[ShipmentAssignment] = []
+    in_transit: list[ShipmentAssignment] = list(in_transit_assignments or [])
+    explicit_in_transit_ids = {id(a) for a in in_transit}
+
     for a in executed_assignments:
+        if id(a) in explicit_in_transit_ids:
+            continue
+        if in_transit_assignments is None and _estimated_arrival(a, updated_network) > eval_time:
+            in_transit.append(a)
+        else:
+            completed.append(a)
+
+    delivered: dict[str, float] = defaultdict(float)
+    committed_in_transit: dict[str, float] = defaultdict(float)
+    drawn: dict[str, float] = defaultdict(float)
+    veh_busy_until: dict[str, float] = {}
+    veh_location: dict[str, str] = {}
+
+    for a in completed:
         delivered[a.target_node_id] += a.quantity_units
         drawn[a.source_node_id] += a.quantity_units
-    changes.append(f"preserved {len(executed_assignments)} executed assignments")
+        arr = _estimated_arrival(a, updated_network)
+        if arr >= veh_busy_until.get(a.vehicle_id, -1.0):
+            veh_busy_until[a.vehicle_id] = arr
+            veh_location[a.vehicle_id] = a.target_node_id
+
+    for a in in_transit:
+        committed_in_transit[a.target_node_id] += a.quantity_units
+        drawn[a.source_node_id] += a.quantity_units
+        arr = _estimated_arrival(a, updated_network)
+        if arr >= veh_busy_until.get(a.vehicle_id, -1.0):
+            veh_busy_until[a.vehicle_id] = arr
+            veh_location[a.vehicle_id] = a.target_node_id
+
+    temp.current_time_hours = eval_time
+    for veh in temp.vehicles:
+        if veh.id in veh_busy_until:
+            veh.available_at_hours = max(veh.available_at_hours, veh_busy_until[veh.id])
+            veh.home_node_id = veh_location[veh.id]
+            changes.append(
+                f"vehicle {veh.id} updated: location={veh.home_node_id}, "
+                f"available_at={veh.available_at_hours:.2f}h"
+            )
+
+    changes.append(
+        f"preserved {len(completed)} completed and {len(in_transit)} in-transit assignments"
+    )
 
     remaining: dict[str, float] = {}
-    temp = updated_network.model_copy(deep=True)
+    in_transit_dem: dict[str, float] = {}
     for node in temp.nodes:
         if node.kind == "store":
-            left = max(0.0, node.demand_units - delivered.get(node.id, 0.0))
+            done_qty = delivered.get(node.id, 0.0)
+            transit_qty = committed_in_transit.get(node.id, 0.0)
+            in_transit_dem[node.id] = transit_qty
+            # Do NOT count in-transit cargo as delivered, only subtract committed
+            # quantity when computing *new* dispatch demand to avoid double shipping.
+            unmet_including_transit = max(0.0, node.demand_units - done_qty)
+            left = max(0.0, unmet_including_transit - transit_qty)
             remaining[node.id] = left
             node.demand_units = left
-            if delivered.get(node.id, 0.0) > 0:
+            if done_qty > 0 or transit_qty > 0:
                 changes.append(
-                    f"remaining demand at {node.id} reduced to {left:.1f} units"
+                    f"store {node.id}: delivered={done_qty:.1f}, "
+                    f"in_transit={transit_qty:.1f}, new_dispatch_needed={left:.1f}"
                 )
         if node.id in drawn and node.kind in {"depot", "supplier"}:
             node.inventory_units = max(0.0, node.inventory_units - drawn[node.id])
             changes.append(
-                f"inventory at {node.id} reduced by {drawn[node.id]:.1f} executed units"
+                f"inventory at {node.id} reduced by {drawn[node.id]:.1f} committed units"
             )
 
     signal = parse_message(new_message)
@@ -77,14 +145,20 @@ def replan(
     if plans:
         scenarios = generate_scenarios(signal, temp, reps, seed)
         evaluations = mark_pareto(evaluate_plans(plans, scenarios, temp))
-        gate = evaluate_gate(signal, plans, evaluations)
+        gate = evaluate_gate(
+            signal,
+            plans,
+            evaluations,
+            risk_budget=risk_budget,
+            confidence_threshold=confidence_threshold,
+        )
     else:
         evaluations = []
         gate = GateDecision(
             outcome=GateOutcome.BLOCK,
             selected_plan_id=None,
             reasons=["no feasible plan for remaining demand after replanning"],
-            risk_budget={},
+            risk_budget=(risk_budget.model_dump() if risk_budget else {}),
             evaluated_plan_ids=[],
         )
     changes.append(
@@ -99,4 +173,7 @@ def replan(
         evaluations=evaluations,
         gate=gate,
         changes=changes,
+        completed_assignments=completed,
+        in_transit_assignments=in_transit,
+        in_transit_demand=in_transit_dem,
     )

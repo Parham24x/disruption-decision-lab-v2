@@ -16,6 +16,7 @@ from disruption_lab.pipeline import run_pipeline
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_DATA = _REPO_ROOT / "data" / "parser_messages_fa_en.csv"
+_DEFAULT_OOD_DATA = _REPO_ROOT / "data" / "parser_messages_ood_fa_en.csv"
 
 
 def _load_network(path: str) -> NetworkState:
@@ -23,15 +24,13 @@ def _load_network(path: str) -> NetworkState:
     return NetworkState.model_validate(data)
 
 
-def _load_rows(path: str) -> list[dict]:
+def _load_rows(path: str | Path) -> list[dict]:
     with Path(path).open(encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
 
 def _rounded(metrics: dict) -> dict:
-    return {
-        k: (round(v, 4) if isinstance(v, float) else v) for k, v in metrics.items()
-    }
+    return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in metrics.items()}
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
@@ -48,6 +47,8 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         reps=args.reps,
         seed=args.seed,
         human_decision=args.human_decision,
+        override_plan_id=args.override_plan_id,
+        feedback_path=args.feedback_file,
         audit_path=args.audit_file,
     )
     print(json.dumps(result.to_demo_dict(), ensure_ascii=False, indent=2))
@@ -56,7 +57,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def _cmd_parser_eval(args: argparse.Namespace) -> int:
     rows = _load_rows(args.data)
-    report = {
+    report: dict[str, dict] = {
         "overall": _rounded(evaluate_messages(rows, parse_message)),
         "fa": _rounded(
             evaluate_messages([r for r in rows if r["language"] == "fa"], parse_message)
@@ -65,25 +66,47 @@ def _cmd_parser_eval(args: argparse.Namespace) -> int:
             evaluate_messages([r for r in rows if r["language"] == "en"], parse_message)
         ),
     }
+    ood_path = Path(args.ood_data) if args.ood_data else _DEFAULT_OOD_DATA
+    if ood_path.exists():
+        ood_rows = _load_rows(ood_path)
+        report["ood_overall"] = _rounded(evaluate_messages(ood_rows, parse_message))
+        report["ood_fa"] = _rounded(
+            evaluate_messages([r for r in ood_rows if r["language"] == "fa"], parse_message)
+        )
+        report["ood_en"] = _rounded(
+            evaluate_messages([r for r in ood_rows if r["language"] == "en"], parse_message)
+        )
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
 
 def _cmd_calibrate(args: argparse.Namespace) -> int:
-    rows = [r for r in _load_rows(args.data) if r.get("split") == args.split]
-    predicted = [parse_message(r["text"]).type_probabilities for r in rows]
-    true_types = [DisruptionType(r["true_type"]) for r in rows]
-    report = calibration_report(predicted, true_types)
-    scores = [
-        1.0 - float(p.get(t, 0.0)) for p, t in zip(predicted, true_types, strict=True)
-    ]
+    all_rows = _load_rows(args.data)
+    val_rows = [r for r in all_rows if r.get("split") == args.split]
+    test_rows = [r for r in all_rows if r.get("split") == args.test_split]
+    val_pred = [parse_message(r["text"]).type_probabilities for r in val_rows]
+    val_true = [DisruptionType(r["true_type"]) for r in val_rows]
+    if test_rows and args.test_split != args.split:
+        test_pred = [parse_message(r["text"]).type_probabilities for r in test_rows]
+        test_true = [DisruptionType(r["true_type"]) for r in test_rows]
+        report = calibration_report(
+            val_pred,
+            val_true,
+            test_predicted=test_pred,
+            test_true_types=test_true,
+        )
+    else:
+        report = calibration_report(val_pred, val_true)
+    scores = [1.0 - float(p.get(t, 0.0)) for p, t in zip(val_pred, val_true, strict=True)]
     cutoff, calibrated = (None, False)
     if scores:
         cutoff = round(1.0 - conformal_threshold(scores, alpha=0.1), 4)
         calibrated = True
     out = {
-        "split": args.split,
-        "n": len(rows),
+        "fit_split": args.split,
+        "test_split": args.test_split,
+        "n_fit": len(val_rows),
+        "n_test": len(test_rows),
         "calibration": report,
         "conformal_confidence_cutoff": cutoff,
         "conformal_calibrated": calibrated,
@@ -116,7 +139,9 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--reps", type=int, default=500)
     demo.add_argument("--seed", type=int, default=42)
     demo.add_argument("--audit-file", default=None)
-    demo.add_argument("--human-decision", choices=["approve", "reject"], default=None)
+    demo.add_argument("--feedback-file", default=None)
+    demo.add_argument("--human-decision", choices=["approve", "reject", "override"], default=None)
+    demo.add_argument("--override-plan-id", default=None)
     demo.set_defaults(func=_cmd_demo)
 
     bench = sub.add_parser("benchmark", help="Run the synthetic benchmark")
@@ -126,13 +151,17 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--out-dir", default=str(_REPO_ROOT / "results"))
     bench.set_defaults(func=_cmd_benchmark)
 
-    peval = sub.add_parser("parser-eval", help="Evaluate the rule parser on the dataset")
+    peval = sub.add_parser("parser-eval", help="Evaluate the rule parser on datasets")
     peval.add_argument("--data", default=str(_DEFAULT_DATA))
+    peval.add_argument("--ood-data", default=str(_DEFAULT_OOD_DATA))
     peval.set_defaults(func=_cmd_parser_eval)
 
-    cal = sub.add_parser("calibrate", help="Fit temperature calibration on a split")
+    cal = sub.add_parser(
+        "calibrate", help="Fit temperature calibration on validation and evaluate on test"
+    )
     cal.add_argument("--data", default=str(_DEFAULT_DATA))
     cal.add_argument("--split", default="validation")
+    cal.add_argument("--test-split", default="test")
     cal.set_defaults(func=_cmd_calibrate)
     return parser
 

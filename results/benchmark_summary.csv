@@ -1,8 +1,8 @@
-arm,n_episodes,mean_cost,cost_ci_low,cost_ci_high,mean_service_level,mean_delay_hours,p95_delay_hours,cvar95_delay_hours,mean_regret_vs_oracle,unsafe_auto_rate,escalation_rate,infeasible_exec_rate,mean_latency_s
-heuristic_only,200,1992.72,1942.26,2041.95,0.3112,2.4267,3.8285,4.2914,1414.71,1.0,0.0,0.0,0.0
-parser_heuristic,200,1981.8,1932.34,2031.86,0.3112,2.1775,3.1965,3.4974,1403.78,1.0,0.0,0.0,0.0
-deterministic_opt_only,200,1993.26,1943.47,2042.76,0.3112,2.4347,3.8346,4.2951,1415.24,1.0,0.0,0.0,0.0
-parser_sim_no_gate,200,1842.68,1814.19,1870.34,0.3112,0.2784,0.8722,1.1272,1264.66,1.0,0.0,0.0,0.2158
-parser_opt_sim_no_gate,200,578.02,549.48,606.71,0.9319,0.3326,1.0614,1.3596,0.0,1.0,0.0,0.0,0.2158
-full_system_gate,200,578.02,549.48,606.71,0.9319,0.3326,1.0614,1.3596,0.0,0.0,1.0,0.0,0.2158
-oracle_upper_bound,200,578.02,549.48,606.71,0.9319,0.3326,1.0614,1.3596,0.0,1.0,0.0,0.0,0.0
+arm,n_episodes,mean_cost,cost_ci_low,cost_ci_high,mean_service_level,mean_shortfall_prob,mean_delay_hours,p95_delay_hours,cvar95_delay_hours,mean_regret_vs_oracle,unsafe_auto_rate,escalation_rate,infeasible_exec_rate,mean_latency_s
+heuristic_only,120,655.84,609.51,707.53,0.9335,0.4588,0.6014,1.738,2.175,8.29,1.0,0.0,0.0,0.0
+parser_heuristic,120,1271.75,1104.15,1436.33,0.9335,0.4588,3.2656,5.1931,5.7631,624.2,1.0,0.0,0.0,0.0
+deterministic_opt_only,120,1401.28,1245.32,1563.47,0.9335,0.4588,3.8729,6.048,6.7217,753.73,1.0,0.0,0.0,0.0
+parser_sim_no_gate,120,751.41,694.3,808.41,0.932,0.4624,0.7908,2.1004,2.5863,103.86,1.0,0.0,0.0,0.1025
+parser_opt_sim_no_gate,120,665.16,615.57,719.24,0.9335,0.4588,0.5646,1.6023,2.0082,17.62,1.0,0.0,0.0,0.1025
+full_system_gate,120,665.16,615.57,719.24,0.9335,0.4588,0.5646,1.6023,2.0082,17.62,0.0,1.0,0.0,0.1025
+oracle_upper_bound,120,647.55,603.54,695.72,0.9321,0.4618,0.4634,1.4236,1.819,0.0,1.0,0.0,0.0,0.0

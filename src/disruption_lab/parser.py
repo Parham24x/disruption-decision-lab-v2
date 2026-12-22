@@ -1,9 +1,9 @@
 """Offline Persian/English rule parser producing probabilistic signals.
 
-The parser is intentionally transparent: keyword evidence is converted into a
-probability distribution over disruption types. Ambiguous messages spread mass
-across types (and lower confidence), and that distribution is consumed by
-scenario generation — uncertainty is not decorative.
+The parser converts keyword, negation, temporal-resolution, edge, and vehicle
+evidence into a probability distribution over disruption types. Ambiguous
+messages spread mass across types (and lower confidence), and that
+distribution is consumed by scenario generation.
 """
 
 import re
@@ -30,9 +30,9 @@ _CHAR_TRANSLATION = {
     ord("\u0624"): "\u0648",  # ؤ -> و
     ord("\u0626"): "\u06cc",  # ئ -> ی
     ord("\u0649"): "\u06cc",  # ى -> ی
-    ord("\u0621"): "",        # ء -> remove isolated hamza
-    ord("\u0640"): "",        # tatweel
-    ord("\u200c"): " ",       # ZWNJ -> space
+    ord("\u0621"): "",  # ء -> remove isolated hamza
+    ord("\u0640"): "",  # tatweel
+    ord("\u200c"): " ",  # ZWNJ -> space
     ord("\u200f"): "",
     ord("\u200e"): "",
 }
@@ -64,25 +64,70 @@ def _spans_overlap(a: tuple[int, int], b: tuple[int, int]) -> bool:
 # --------------------------------------------------------------------------
 
 _FA_ONES = {
-    "صفر": 0, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6,
-    "هفت": 7, "هشت": 8, "نه": 9, "ده": 10, "یازده": 11, "دوازده": 12,
-    "سیزده": 13, "چهارده": 14, "پانزده": 15, "شانزده": 16, "هفده": 17,
-    "هجده": 18, "نوزده": 19,
+    "صفر": 0,
+    "یک": 1,
+    "دو": 2,
+    "سه": 3,
+    "چهار": 4,
+    "پنج": 5,
+    "شش": 6,
+    "هفت": 7,
+    "هشت": 8,
+    "نه": 9,
+    "ده": 10,
+    "یازده": 11,
+    "دوازده": 12,
+    "سیزده": 13,
+    "چهارده": 14,
+    "پانزده": 15,
+    "شانزده": 16,
+    "هفده": 17,
+    "هجده": 18,
+    "نوزده": 19,
 }
 _FA_TENS = {
-    "بیست": 20, "سی": 30, "چهل": 40, "پنجاه": 50,
-    "شصت": 60, "هفتاد": 70, "هشتاد": 80, "نود": 90,
+    "بیست": 20,
+    "سی": 30,
+    "چهل": 40,
+    "پنجاه": 50,
+    "شصت": 60,
+    "هفتاد": 70,
+    "هشتاد": 80,
+    "نود": 90,
 }
 _EN_SMALL = {
-    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
-    "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
-    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
-    "a": 1, "an": 1,
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "a": 1,
+    "an": 1,
 }
 _EN_TENS = {
-    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
-    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
 }
 
 _FA_NUMBER_WORDS = set(_FA_ONES) | set(_FA_TENS) | {"صد", "دویست", "هزار", "نیم"}
@@ -115,9 +160,7 @@ def _parse_fa_number(tokens: list[str], start: int) -> tuple[float, int] | None:
             total += (current or 1) * 1000
             current = 0.0
             seen = True
-        elif tok == "و" and seen and i + 1 < len(tokens) and (
-            tokens[i + 1] in _FA_NUMBER_WORDS
-        ):
+        elif tok == "و" and seen and i + 1 < len(tokens) and tokens[i + 1] in _FA_NUMBER_WORDS:
             i += 1
             continue
         else:
@@ -153,9 +196,7 @@ def _parse_en_number(tokens: list[str], start: int) -> tuple[float, int] | None:
             total += (current or 1) * 1000
             current = 0.0
             seen = True
-        elif tok == "and" and seen and i + 1 < len(tokens) and (
-            tokens[i + 1] in _EN_NUMBER_WORDS
-        ):
+        elif tok == "and" and seen and i + 1 < len(tokens) and tokens[i + 1] in _EN_NUMBER_WORDS:
             i += 1
             continue
         else:
@@ -185,7 +226,6 @@ _UNIT_HOURS = {
 
 def _extract_duration_hours(text: str) -> float | None:
     tokens = re.findall(r"\w+(?:\.\w+)?", text, flags=re.UNICODE)
-    # Digit form: "6 ساعت" / "90 minutes"
     for idx, tok in enumerate(tokens):
         if idx + 1 < len(tokens) and tokens[idx + 1] in _UNIT_HOURS:
             try:
@@ -193,13 +233,11 @@ def _extract_duration_hours(text: str) -> float | None:
             except ValueError:
                 continue
             return value * _UNIT_HOURS[tokens[idx + 1]]
-    # Word-number form.
     for idx, tok in enumerate(tokens):
         parsed = None
         if tok in _FA_NUMBER_WORDS:
             parsed = _parse_fa_number(tokens, idx)
         elif tok in _EN_NUMBER_WORDS:
-            # Avoid treating the article "a/an" as duration unless a unit follows.
             parsed = _parse_en_number(tokens, idx)
         if parsed is None:
             continue
@@ -210,28 +248,78 @@ def _extract_duration_hours(text: str) -> float | None:
 
 
 # --------------------------------------------------------------------------
-# Node extraction
+# Node, Edge, and Vehicle extraction
 # --------------------------------------------------------------------------
 
-_FA_NODE_LETTERS = {"الف": "A", "ب": "B", "ج": "C", "د": "D", "ه": "H"}
-_FA_SINGLE_LETTER = {"ب": "B", "ج": "C", "د": "D", "ه": "H"}
+_FA_NODE_LETTERS = {
+    "الف": "A",
+    "ب": "B",
+    "ج": "C",
+    "د": "D",
+    "ه": "H",
+    "هاب": "H",
+    "انبار": "D",
+    "دیپو": "D",
+}
 
 
-def _extract_node(norm_text: str, raw_text: str | None = None) -> str | None:
-    m = re.search(r"\bstore\s+([a-dh])\b", norm_text)
+def _extract_edge(norm_text: str, raw_text: str) -> str | None:
+    """Extract an explicit edge identifier like 'D-B', 'H-B', or 'from H to B'."""
+    m = re.search(r"\b([A-Za-z]\d*)\s*[-–>→]\s*([A-Za-z]\d*)\b", raw_text)
+    if m:
+        src, tgt = m.group(1).upper(), m.group(2).upper()
+        if src != tgt and len(src) <= 3 and len(tgt) <= 3:
+            return f"{src}-{tgt}"
+    m = re.search(r"\bfrom\s+([a-dh])\s+to\s+(?:store\s+)?([a-dh])\b", norm_text)
+    if m:
+        return f"{m.group(1).upper()}-{m.group(2).upper()}"
+    m = re.search(
+        r"از\s+(?:فروشگاه|انبار|هاب)?\s*(الف|ب|ج|د|ه|هاب|انبار)\s+به\s+"
+        r"(?:فروشگاه|انبار|هاب)?\s*(الف|ب|ج|د|ه|هاب|انبار)(?!\w)",
+        norm_text,
+    )
+    if m:
+        src = _FA_NODE_LETTERS.get(m.group(1), m.group(1))
+        tgt = _FA_NODE_LETTERS.get(m.group(2), m.group(2))
+        if src != tgt:
+            return f"{src}-{tgt}"
+    return None
+
+
+def _extract_vehicle(norm_text: str, raw_text: str) -> str | None:
+    """Extract an explicit vehicle identifier like 'V1', 'V2', 'truck 2', 'خودرو ۲'."""
+    m = re.search(r"\b(V\d+)\b", raw_text, flags=re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    m = re.search(r"\b(?:vehicle|truck|van)\s+(\d+)\b", norm_text)
+    if m:
+        return f"V{m.group(1)}"
+    m = re.search(r"(?:خودرو|ماشین|کامیون|وانت)\s+(?:شماره\s*)?(\d+)\b", norm_text)
+    if m:
+        return f"V{m.group(1)}"
+    return None
+
+
+def _extract_node(
+    norm_text: str,
+    raw_text: str | None = None,
+    edge_id: str | None = None,
+) -> str | None:
+    m = re.search(r"\bstore\s+([a-j])\b", norm_text)
     if m:
         return m.group(1).upper()
     m = re.search(r"(?:فروشگاه|انبار|مخزن)\s+(الف|ب|ج|د|ه)(?!\w)", norm_text)
     if m:
         return _FA_NODE_LETTERS[m.group(1)]
-    m = re.search(r"\bnode\s+([a-dh])\b", norm_text)
+    m = re.search(r"\bnode\s+([a-j])\b", norm_text)
     if m:
         return m.group(1).upper()
-    # Bare single-letter node ids such as " B " must be checked on the original
-    # (un-lowercased) text so lowercase articles like "a" are not misread.
+    # If an edge like H-B was found, use its target node as affected_node_id.
+    if edge_id and "-" in edge_id:
+        return edge_id.split("-", 1)[1]
     source = raw_text if raw_text is not None else norm_text
     for tok in re.findall(r"[A-Za-z]+", source):
-        if len(tok) == 1 and tok in "ABCDH":
+        if len(tok) == 1 and tok in "ABCDEFGHIJ":
             return tok
     return None
 
@@ -263,84 +351,222 @@ def _extract_severity(text: str) -> tuple[float, float]:
 
 
 # --------------------------------------------------------------------------
-# Type evidence & negation
+# Type evidence, expanded bilingual lexicon, negation & resolution cues
 # --------------------------------------------------------------------------
 
 _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
     DisruptionType.ROUTE_BLOCKAGE: [
-        ("مسدود", 1.5), ("بسته است", 1.5), ("ترافیک سنگین", 1.5), ("ترافیک", 1.0),
-        ("انسداد", 1.5), ("راه بسته", 1.5), ("blocked", 1.5), ("blockage", 1.5),
-        ("road closed", 1.5), ("traffic", 1.0), ("congestion", 1.0),
+        ("مسدود شده", 1.6),
+        ("مسدود", 1.5),
+        ("بسته شده", 1.6),
+        ("بسته است", 1.5),
+        ("بسته", 1.2),
+        ("ترافیک سنگین", 1.5),
+        ("ترافیک", 1.0),
+        ("راهبندان", 1.5),
+        ("انسداد", 1.5),
+        ("راه بسته", 1.5),
+        ("سیل", 1.6),
+        ("آبگرفتگی", 1.5),
+        ("ریزش", 1.4),
+        ("تعمیرات جاده", 1.4),
+        ("مسیر قطع", 1.5),
+        ("blocked", 1.5),
+        ("blockage", 1.5),
+        ("road closed", 1.6),
+        ("closed", 1.2),
+        ("closure", 1.4),
+        ("traffic", 1.0),
+        ("congestion", 1.0),
+        ("gridlock", 1.4),
+        ("flooding", 1.6),
+        ("flood", 1.5),
+        ("landslide", 1.5),
+        ("washed out", 1.5),
+        ("impassable", 1.5),
+        ("detour", 1.1),
     ],
     DisruptionType.VEHICLE_BREAKDOWN: [
-        ("خراب شده", 1.5), ("خرابی خودرو", 1.5), ("خرابی ماشین", 1.5),
-        ("از کار افتاده", 1.5), ("خراب", 1.0), ("breakdown", 1.5),
-        ("broke down", 1.5), ("vehicle failure", 1.5), ("truck broke", 1.5),
+        ("خراب شده", 1.5),
+        ("خرابی خودرو", 1.5),
+        ("خرابی ماشین", 1.5),
+        ("از کار افتاده", 1.5),
+        ("خراب", 1.0),
+        ("پنچر شده", 1.6),
+        ("پنچر", 1.6),
+        ("پنچری", 1.5),
+        ("موتور سوخته", 1.6),
+        ("خاموش شده", 1.4),
+        ("باتری خوابیده", 1.5),
+        ("نیاز به یدک کش", 1.5),
+        ("یدک کش", 1.3),
+        ("تصادف خودرو", 1.5),
+        ("breakdown", 1.5),
+        ("broke down", 1.5),
+        ("broken down", 1.5),
+        ("vehicle failure", 1.5),
+        ("truck broke", 1.5),
+        ("flat tire", 1.6),
+        ("puncture", 1.5),
+        ("engine failure", 1.6),
+        ("mechanical issue", 1.4),
+        ("stalled", 1.2),
+        ("overheated", 1.4),
+        ("towed", 1.4),
     ],
     DisruptionType.DEMAND_SURGE: [
-        ("افزایش تقاضا", 2.0), ("تقاضا زیاد", 1.5), ("هجوم مشتری", 1.5),
-        ("سفارش‌ها زیاد", 1.5), ("demand surge", 2.0), ("demand spike", 1.5),
-        ("demand increased", 1.5), ("orders surged", 1.5),
+        ("افزایش تقاضا", 2.0),
+        ("تقاضا زیاد", 1.5),
+        ("تقاضای بالا", 1.5),
+        ("هجوم مشتری", 1.5),
+        ("سفارش ها زیاد", 1.5),
         ("افزایش سفارش", 1.5),
+        ("پیک فروش", 1.5),
+        ("فروش فوق العاده", 1.5),
+        ("صف طولانی", 1.3),
+        ("demand surge", 2.0),
+        ("demand spike", 1.6),
+        ("demand increased", 1.5),
+        ("orders surged", 1.6),
+        ("spike in orders", 1.6),
+        ("peak demand", 1.5),
+        ("panic buying", 1.6),
+        ("unexpected demand", 1.5),
+        ("surge", 1.1),
     ],
     DisruptionType.SUPPLIER_DELAY: [
-        ("تاخیر تامین کننده", 2.0), ("تأخیر تامین کننده", 2.0),
-        ("تامین کننده تاخیر", 1.5), ("دیر رسیدن محموله", 1.5),
-        ("محموله تامین کننده دیر", 1.5), ("supplier delay", 2.0),
-        ("supplier is late", 1.5), ("late shipment from supplier", 1.5),
-        ("vendor delay", 1.5),
+        ("تاخیر تامین کننده", 2.0),
+        ("تامین کننده تاخیر", 1.5),
+        ("دیر رسیدن محموله", 1.5),
+        ("محموله تامین کننده دیر", 1.5),
+        ("تاخیر کارخانه", 1.6),
+        ("تولید عقب افتاده", 1.5),
+        ("گمرک", 1.3),
+        ("عدم ارسال تامین کننده", 1.6),
+        ("بار نرسیده", 1.3),
+        ("supplier delay", 2.0),
+        ("supplier is late", 1.5),
+        ("late shipment from supplier", 1.5),
+        ("vendor delay", 1.6),
+        ("late vendor", 1.5),
+        ("factory delay", 1.5),
+        ("customs delay", 1.5),
+        ("backorder", 1.4),
+        ("upstream delay", 1.5),
+        ("missed delivery", 1.4),
     ],
 }
 
-# Normalize and deduplicate keyword phrases while keeping longest-first order
-# so overlapping sub-phrases (e.g. "ترافیک" inside "ترافیک سنگین") are not
-# double-counted.
 _TYPE_KEYWORDS: dict[DisruptionType, list[tuple[str, float]]] = {}
 for _dtype, _pairs in _TYPE_KEYWORDS_RAW.items():
     _dedup: dict[str, float] = {}
     for _phrase, _weight in _pairs:
         _norm_phrase = normalize_text(_phrase)
         _dedup[_norm_phrase] = max(_dedup.get(_norm_phrase, 0.0), _weight)
-    _TYPE_KEYWORDS[_dtype] = sorted(
-        _dedup.items(), key=lambda kv: (-len(kv[0]), -kv[1])
-    )
+    _TYPE_KEYWORDS[_dtype] = sorted(_dedup.items(), key=lambda kv: (-len(kv[0]), -kv[1]))
 
 _NONE_PHRASES_RAW = [
-    "مشکلی نیست", "مشکل نیست", "اختلالی نیست", "بدون اختلال", "همه چیز عادی",
-    "همه‌چیز عادی", "وضعیت عادی", "مسدود نیست", "بسته نیست", "خراب نیست",
-    "تاخیری نیست", "تأخیری نیست", "افزایش تقاضا نیست", "باز است",
-    "no disruption", "no problem", "operating normally", "all clear",
-    "is fine", "no longer blocked", "not blocked", "is not blocked",
-    "route is clear", "no delay", "not broken", "no breakdown",
+    "مشکلی نیست",
+    "مشکل نیست",
+    "اختلالی نیست",
+    "بدون اختلال",
+    "همه چیز عادی",
+    "وضعیت عادی",
+    "مسدود نیست",
+    "بسته نیست",
+    "خراب نیست",
+    "پنچر نیست",
+    "سیل نیست",
+    "تاخیری نیست",
+    "افزایش تقاضا نیست",
+    "باز است",
+    "باز شده",
+    "رفع شده",
+    "رفع شد",
+    "برطرف شده",
+    "تعمیر شده",
+    "حل شده",
+    "به حالت عادی برگشت",
+    "no disruption",
+    "no problem",
+    "operating normally",
+    "all clear",
+    "is fine",
+    "no longer blocked",
+    "not blocked",
+    "is not blocked",
+    "route is clear",
+    "no delay",
+    "not broken",
+    "no breakdown",
+    "no flooding",
+    "reopened",
+    "has reopened",
+    "now open",
+    "is open",
+    "cleared",
+    "resolved",
+    "fixed",
+    "repaired",
+    "back to normal",
+    "resumed",
+    "no longer closed",
 ]
 _NONE_PHRASES = list(dict.fromkeys(normalize_text(p) for p in _NONE_PHRASES_RAW))
 
-# Explicit negated disruption patterns -> disruption type to suppress.
+_RESOLUTION_CUES_RAW = [
+    "باز شده",
+    "باز است",
+    "دوباره باز",
+    "رفع شده",
+    "رفع شد",
+    "برطرف شده",
+    "تعمیر شده",
+    "حل شده",
+    "به حالت عادی",
+    "reopened",
+    "has reopened",
+    "now open",
+    "is open",
+    "cleared",
+    "resolved",
+    "fixed",
+    "repaired",
+    "back to normal",
+    "resumed",
+    "no longer blocked",
+    "no longer closed",
+]
+_RESOLUTION_CUES = list(dict.fromkeys(normalize_text(p) for p in _RESOLUTION_CUES_RAW))
+
+_CONTRAST_SPLIT_RE = re.compile(r"\b(?:ولی|اما|لیکن|however|but|although|yet)\b", flags=re.UNICODE)
+
 _NEGATION_PATTERNS_RAW: list[tuple[str, DisruptionType]] = [
     ("مسدود نیست", DisruptionType.ROUTE_BLOCKAGE),
     ("بسته نیست", DisruptionType.ROUTE_BLOCKAGE),
     ("ترافیک نیست", DisruptionType.ROUTE_BLOCKAGE),
     ("انسداد نیست", DisruptionType.ROUTE_BLOCKAGE),
+    ("سیل نیست", DisruptionType.ROUTE_BLOCKAGE),
     ("خراب نیست", DisruptionType.VEHICLE_BREAKDOWN),
+    ("پنچر نیست", DisruptionType.VEHICLE_BREAKDOWN),
     ("از کار نیفتاده", DisruptionType.VEHICLE_BREAKDOWN),
     ("تاخیری نیست", DisruptionType.SUPPLIER_DELAY),
-    ("تأخیری نیست", DisruptionType.SUPPLIER_DELAY),
     ("افزایش تقاضا نیست", DisruptionType.DEMAND_SURGE),
     ("not blocked", DisruptionType.ROUTE_BLOCKAGE),
     ("is not blocked", DisruptionType.ROUTE_BLOCKAGE),
     ("no longer blocked", DisruptionType.ROUTE_BLOCKAGE),
     ("no blockage", DisruptionType.ROUTE_BLOCKAGE),
     ("not closed", DisruptionType.ROUTE_BLOCKAGE),
+    ("no longer closed", DisruptionType.ROUTE_BLOCKAGE),
     ("no traffic", DisruptionType.ROUTE_BLOCKAGE),
+    ("no flooding", DisruptionType.ROUTE_BLOCKAGE),
     ("not broken", DisruptionType.VEHICLE_BREAKDOWN),
     ("no breakdown", DisruptionType.VEHICLE_BREAKDOWN),
     ("no supplier delay", DisruptionType.SUPPLIER_DELAY),
     ("no delay", DisruptionType.SUPPLIER_DELAY),
     ("no demand surge", DisruptionType.DEMAND_SURGE),
 ]
-_NEGATION_PATTERNS = [
-    (normalize_text(p), dtype) for p, dtype in _NEGATION_PATTERNS_RAW
-]
+_NEGATION_PATTERNS = [(normalize_text(p), dtype) for p, dtype in _NEGATION_PATTERNS_RAW]
 
 _DEFAULT_DURATION = {
     DisruptionType.ROUTE_BLOCKAGE: 3.0,
@@ -352,26 +578,34 @@ _DEFAULT_DURATION = {
 }
 
 
-def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
-    """Parse a Persian/English disruption message into a ProbabilisticSignal."""
-    raw = text
-    norm = normalize_text(text)
+def _active_scoring_text(norm: str) -> tuple[str, bool]:
+    """Strip resolved historical clauses before a contrast connector.
 
-    negated_types: set[DisruptionType] = set()
-    negated_spans: list[tuple[int, int]] = []
-    for phrase, dtype in _NEGATION_PATTERNS:
-        spans = _find_term_spans(norm, phrase)
-        if spans:
-            negated_types.add(dtype)
-            negated_spans.extend(spans)
+    Example: 'قبلا بسته بود ولی باز شده' -> ('باز شده', True)
+    Example: 'It was blocked earlier, but has reopened now.' -> ('has reopened now.', True)
+    """
+    parts = _CONTRAST_SPLIT_RE.split(norm)
+    if len(parts) >= 2:
+        tail = " ".join(parts[1:]).strip()
+        if any(_contains_term(tail, cue) for cue in _RESOLUTION_CUES):
+            return tail, True
+    if any(_contains_term(norm, cue) for cue in _RESOLUTION_CUES):
+        return norm, True
+    return norm, False
 
+
+def _score_text(
+    text: str,
+    negated_types: set[DisruptionType],
+    negated_spans: list[tuple[int, int]],
+) -> dict[DisruptionType, float]:
     scores: dict[DisruptionType, float] = {t: 0.0 for t in DisruptionType}
     for dtype, keywords in _TYPE_KEYWORDS.items():
         if dtype in negated_types:
             continue
         matched_spans: list[tuple[int, int]] = []
         for phrase, weight in keywords:
-            spans = _find_term_spans(norm, phrase)
+            spans = _find_term_spans(text, phrase)
             for sp in spans:
                 if any(_spans_overlap(sp, prev) for prev in matched_spans):
                     continue
@@ -380,20 +614,54 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
                 matched_spans.append(sp)
                 scores[dtype] += weight
                 break
+    return scores
 
-    none_hit = any(_contains_term(norm, p) for p in _NONE_PHRASES) or bool(negated_types)
+
+def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
+    """Parse a Persian/English disruption message into a ProbabilisticSignal."""
+    raw = text
+    norm = normalize_text(text)
+
+    scoring_text, resolved_cue = _active_scoring_text(norm)
+
+    negated_types: set[DisruptionType] = set()
+    negated_spans: list[tuple[int, int]] = []
+    for phrase, dtype in _NEGATION_PATTERNS:
+        spans = _find_term_spans(scoring_text, phrase)
+        if spans:
+            negated_types.add(dtype)
+            negated_spans.extend(spans)
+
+    scores = _score_text(scoring_text, negated_types, negated_spans)
+
+    # If a resolution cue appeared WITHOUT contrast (e.g. "road is reopened, no blockage")
+    # and no active non-resolved disruption remains, treat as NONE.
     disruption_total = sum(scores[t] for t in _TYPE_KEYWORDS)
+    if resolved_cue and scoring_text == norm:
+        # Check if the only hit is a past-tense blockage/breakdown alongside a resolution cue.
+        if any(
+            _contains_term(norm, p)
+            for p in ["قبلا", "previously", "earlier", "was blocked", "was closed"]
+        ):
+            scores = {t: 0.0 for t in DisruptionType}
+            disruption_total = 0.0
+
+    none_hit = (
+        any(_contains_term(scoring_text, p) for p in _NONE_PHRASES)
+        or bool(negated_types)
+        or (resolved_cue and disruption_total == 0.0)
+    )
     if none_hit and disruption_total == 0:
         scores[DisruptionType.NONE] = 3.0
     elif none_hit:
         scores[DisruptionType.NONE] = 1.0
 
-    node = _extract_node(norm, raw_text=raw)
-    severity_mean, severity_sd = _extract_severity(norm)
-    duration = _extract_duration_hours(norm)
+    edge_id = _extract_edge(norm, raw_text=raw)
+    vehicle_id = _extract_vehicle(norm, raw_text=raw)
+    node = _extract_node(norm, raw_text=raw, edge_id=edge_id)
+    severity_mean, severity_sd = _extract_severity(scoring_text)
+    duration = _extract_duration_hours(scoring_text)
 
-    # Build raw weights: evidence types dominate, unseen types keep small mass,
-    # unknown keeps mass when evidence is weak or conflicting.
     weights: dict[DisruptionType, float] = {}
     for dtype in DisruptionType:
         if dtype is DisruptionType.UNKNOWN:
@@ -404,7 +672,7 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     if disruption_total == 0 and not none_hit:
         weights[DisruptionType.UNKNOWN] = 3.0
     elif top_score - second_score <= 1.0 and disruption_total > 0:
-        weights[DisruptionType.UNKNOWN] = 1.6  # genuinely ambiguous evidence
+        weights[DisruptionType.UNKNOWN] = 1.6
     else:
         weights[DisruptionType.UNKNOWN] = 0.45
 
@@ -436,6 +704,8 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     return ProbabilisticSignal(
         type_probabilities=probs,
         affected_node_id=node,
+        affected_edge_id=edge_id,
+        affected_vehicle_id=vehicle_id,
         severity_mean=severity_mean,
         severity_sd=severity_sd,
         duration_mean_hours=duration_mean,
@@ -443,4 +713,5 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
         confidence=float(confidence),
         source=source,
         raw_text=raw,
+        resolved_cue_detected=resolved_cue,
     )

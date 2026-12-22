@@ -20,6 +20,8 @@ class ProbabilisticSignal(BaseModel):
 
     type_probabilities: dict[DisruptionType, float]
     affected_node_id: str | None = None
+    affected_edge_id: str | None = None
+    affected_vehicle_id: str | None = None
     severity_mean: float = Field(ge=0.0, le=1.0)
     severity_sd: float = Field(ge=0.0)
     duration_mean_hours: float = Field(ge=0.0)
@@ -27,6 +29,8 @@ class ProbabilisticSignal(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     source: str = "rules"
     raw_text: str = ""
+    resolved_cue_detected: bool = False
+    feedback_calibrated: bool = False
 
     @model_validator(mode="after")
     def _validate_probabilities(self) -> "ProbabilisticSignal":
@@ -41,9 +45,7 @@ class ProbabilisticSignal(BaseModel):
         # An unknown-dominant signal must not be reported confidently.
         top_type, top_prob = max(self.type_probabilities.items(), key=lambda kv: kv[1])
         if top_type is DisruptionType.UNKNOWN and self.confidence > 0.55:
-            raise ValueError(
-                "unknown-dominant signal cannot have confidence above 0.55"
-            )
+            raise ValueError("unknown-dominant signal cannot have confidence above 0.55")
         if top_prob < 0.34 and self.confidence > 0.9:
             raise ValueError("confidence is implausibly high for a diffuse distribution")
         return self
@@ -87,8 +89,11 @@ class NetworkState(BaseModel):
     vehicles: list[Vehicle]
     current_time_hours: float = 0.0
     backup_vehicle_cost: float = Field(ge=0.0)
+    backup_callout_delay_hours: float = Field(default=1.0, ge=0.0)
+    backup_unavailability_prob: float = Field(default=0.10, ge=0.0, le=1.0)
     split_handling_cost: float = Field(ge=0.0)
     delay_penalty_per_unit_hour: float = Field(ge=0.0)
+    safety_stock_fraction: float = Field(default=0.0, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def _validate_graph(self) -> "NetworkState":
@@ -156,6 +161,7 @@ class RecoveryPlan(BaseModel):
     fixed_cost: float = Field(ge=0.0)
     feasible: bool = True
     infeasibility_reasons: list[str] = Field(default_factory=list)
+    node_inferred: bool = False
 
     @model_validator(mode="after")
     def _validate_plan(self) -> "RecoveryPlan":
@@ -178,6 +184,7 @@ class PlanEvaluation(BaseModel):
     p95_delay_hours: float = Field(ge=0.0)
     cvar95_delay_hours: float = Field(ge=0.0)
     service_level: float = Field(ge=0.0, le=1.0)
+    service_level_shortfall_prob: float = Field(default=0.0, ge=0.0, le=1.0)
     tail_risk_probability: float = Field(ge=0.0, le=1.0)
     unmet_demand_units: float = Field(ge=0.0)
     pareto_optimal: bool = False

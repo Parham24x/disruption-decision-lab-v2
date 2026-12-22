@@ -1,6 +1,7 @@
 """Append-only feedback learning (JSONL) and duration posterior updates."""
 
 import json
+from collections import defaultdict
 from pathlib import Path
 from typing import Literal
 
@@ -73,18 +74,31 @@ def record_parser_outcome(
 def update_duration_posterior(
     prior_mean: float, prior_var: float, observations: list[float]
 ) -> tuple[float, float]:
-    """Normal-Normal update with known observation variance (= prior_var).
-
-    Posterior precision adds one prior-precision unit per observation, so the
-    posterior mean is the precision-weighted average of prior and data.
-    """
+    """Normal-Normal update with known observation variance (= prior_var)."""
     if prior_var <= 0:
         raise ValueError("prior_var must be positive")
     if not observations:
         return float(prior_mean), float(prior_var)
     prior_precision = 1.0 / prior_var
     post_precision = prior_precision + len(observations) / prior_var
-    post_mean = (
-        prior_mean * prior_precision + sum(observations) / prior_var
-    ) / post_precision
+    post_mean = (prior_mean * prior_precision + sum(observations) / prior_var) / post_precision
     return float(post_mean), float(1.0 / post_precision)
+
+
+def duration_observations_by_type(
+    records: list[FeedbackRecord],
+) -> dict[str, list[float]]:
+    """Collect observed disruption durations grouped by true/predicted type."""
+    grouped: dict[str, list[float]] = defaultdict(list)
+    for rec in records:
+        if rec.observed_duration_hours is None:
+            continue
+        key = rec.parser_true_type or rec.parser_predicted_type
+        if key:
+            grouped[key].append(float(rec.observed_duration_hours))
+    return dict(grouped)
+
+
+def load_duration_observations(path: str | Path) -> dict[str, list[float]]:
+    """Load feedback JSONL and return observed durations grouped by disruption type."""
+    return duration_observations_by_type(load_feedback(path))

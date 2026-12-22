@@ -14,15 +14,33 @@ OUT = Path(__file__).with_name("parser_messages_fa_en.csv")
 FA_NODES = {"A": "فروشگاه الف", "B": "فروشگاه ب", "C": "فروشگاه ج", "": ""}
 EN_NODES = {"A": "store A", "B": "store B", "C": "store C", "": "the store"}
 FA_DURS = [
-    ("شش ساعت", 6.0), ("۳ ساعت", 3.0), ("۹۰ دقیقه", 1.5), ("دو روز", 48.0),
-    ("دوازده ساعت", 12.0), ("۴۵ دقیقه", 0.75), ("چهار ساعت", 4.0), ("", None),
+    ("شش ساعت", 6.0),
+    ("۳ ساعت", 3.0),
+    ("۹۰ دقیقه", 1.5),
+    ("دو روز", 48.0),
+    ("دوازده ساعت", 12.0),
+    ("۴۵ دقیقه", 0.75),
+    ("چهار ساعت", 4.0),
+    ("", None),
 ]
 EN_DURS = [
-    ("six hours", 6.0), ("3 hours", 3.0), ("90 minutes", 1.5), ("two days", 48.0),
-    ("twelve hours", 12.0), ("45 minutes", 0.75), ("four hours", 4.0), ("", None),
+    ("six hours", 6.0),
+    ("3 hours", 3.0),
+    ("90 minutes", 1.5),
+    ("two days", 48.0),
+    ("twelve hours", 12.0),
+    ("45 minutes", 0.75),
+    ("four hours", 4.0),
+    ("", None),
 ]
 FA_SEVS = [("شدید", 0.85), ("متوسط", 0.5), ("زیاد", 0.7), ("کم", 0.25), ("", 0.45)]
-EN_SEVS = [("severe", 0.85), ("moderate", 0.5), ("high", 0.7), ("low", 0.25), ("", 0.45)]
+EN_SEVS = [
+    ("severe", 0.85),
+    ("moderate", 0.5),
+    ("high", 0.7),
+    ("low", 0.25),
+    ("", 0.45),
+]
 
 FA_TEMPLATES = {
     "route_blockage": [
@@ -115,15 +133,18 @@ EN_TEMPLATES = {
 }
 
 TYPES = [
-    "route_blockage", "vehicle_breakdown", "demand_surge",
-    "supplier_delay", "none", "unknown",
+    "route_blockage",
+    "vehicle_breakdown",
+    "demand_surge",
+    "supplier_delay",
+    "none",
+    "unknown",
 ]
 
 
 def _clean(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip()
-    text = text.replace(" .", ".").replace(" ؟", "؟")
-    return text
+    return text.replace(" .", ".").replace(" ؟", "؟")
 
 
 def _split_for(global_index: int) -> str:
@@ -139,10 +160,10 @@ def build_rows() -> list[dict]:
     rows: list[dict] = []
     idx = 0
     configs = [
-        ("fa", FA_TEMPLATES, FA_NODES, [("A",), ("B",), ("C",)], FA_DURS, FA_SEVS, "خودرو"),
-        ("en", EN_TEMPLATES, EN_NODES, [("A",), ("B",), ("C",)], EN_DURS, EN_SEVS, "vehicle"),
+        ("fa", FA_TEMPLATES, FA_NODES, FA_DURS, FA_SEVS, "خودرو"),
+        ("en", EN_TEMPLATES, EN_NODES, EN_DURS, EN_SEVS, "vehicle"),
     ]
-    for lang, templates, node_forms, _unused, durs, sevs, veh in configs:
+    for lang, templates, node_forms, durs, sevs, veh in configs:
         for dtype in TYPES:
             for v in range(10):
                 template = templates[dtype][v % 5]
@@ -158,16 +179,13 @@ def build_rows() -> list[dict]:
                     if dur_hours is None:
                         dur_hours = ""
                 else:
-                    node_id = ["A", "B", "C"][v % 3] if v != 6 and v != 7 else ""
-                    if v == 7:  # ambiguous variant
-                        template = templates[dtype][0]
+                    node_id = ["A", "B", "C"][v % 3] if v not in {6, 7} else ""
                     node_text = node_forms.get(node_id, "")
                     dur_text, dur_hours = durs[v % 7] if v != 5 else ("", None)
                     sev_text, sev_val = sevs[v % len(sevs)]
                     if dur_hours is None:
                         dur_hours = ""
                 if v == 7 and dtype not in {"none", "unknown"}:
-                    # Ambiguous wording: drop type-specific keywords.
                     if lang == "fa":
                         text = f"مشکلی در مسیر {node_text} پیش آمده و ارسال‌ها متوقف‌اند و شرایط نامشخص است."
                     else:
@@ -200,8 +218,14 @@ def main() -> None:
         writer = csv.DictWriter(
             fh,
             fieldnames=[
-                "id", "language", "text", "true_type", "true_node",
-                "true_duration_hours", "true_severity", "split",
+                "id",
+                "language",
+                "text",
+                "true_type",
+                "true_node",
+                "true_duration_hours",
+                "true_severity",
+                "split",
             ],
         )
         writer.writeheader()

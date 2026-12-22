@@ -2,30 +2,58 @@
 
 All data in this benchmark is synthetic. No live LLM/Jev model was used.
 
-- Scenarios: 200 episodes across master seeds [123, 124, 125] (episodes per seed: [67, 67, 66])
-- Decision replications per plan: 300; evaluation replications also 300 on separate draws.
+- Scenarios: 120 episodes across master seeds [123, 124, 125] (episodes per seed: [40, 40, 40])
+- Decision replications per plan: 150; evaluation replications also 150 on separate draws.
+- `heuristic_only` baseline is parser-independent (static network dispatch).
+- Default risk gate uses chance constraint `P(service_level < 0.95) <= 0.05`.
 - Human-review assumption: On human_review/block the full-system arm counts an escalation and executes the gate-selected least-bad plan for cost accounting; no real human was involved.
-- Limitations: synthetic scenarios and arbitrary example-network parameters; no industrial validation; results do not generalise to a real company. Thresholds are spec defaults, not tuned on these test scenarios (see docs/benchmark-protocol.md).
 
 ## Headline results by arm
 
 | arm | mean cost | 95% CI | service | CVaR95 delay | regret | unsafe auto | escalation |
 |---|---:|---|---:|---:|---:|---:|---:|
-| heuristic_only | 1992.7 | [1942.3, 2042.0] | 0.311 | 4.29 | 1414.7 | 1.000 | 0.000 |
-| parser_heuristic | 1981.8 | [1932.3, 2031.9] | 0.311 | 3.50 | 1403.8 | 1.000 | 0.000 |
-| deterministic_opt_only | 1993.3 | [1943.5, 2042.8] | 0.311 | 4.30 | 1415.2 | 1.000 | 0.000 |
-| parser_sim_no_gate | 1842.7 | [1814.2, 1870.3] | 0.311 | 1.13 | 1264.7 | 1.000 | 0.000 |
-| parser_opt_sim_no_gate | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 1.000 | 0.000 |
-| full_system_gate | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 0.000 | 1.000 |
-| oracle_upper_bound | 578.0 | [549.5, 606.7] | 0.932 | 1.36 | 0.0 | 1.000 | 0.000 |
+| heuristic_only | 655.8 | [609.5, 707.5] | 0.933 | 2.17 | 8.3 | 1.000 | 0.000 |
+| parser_heuristic | 1271.8 | [1104.2, 1436.3] | 0.933 | 5.76 | 624.2 | 1.000 | 0.000 |
+| deterministic_opt_only | 1401.3 | [1245.3, 1563.5] | 0.933 | 6.72 | 753.7 | 1.000 | 0.000 |
+| parser_sim_no_gate | 751.4 | [694.3, 808.4] | 0.932 | 2.59 | 103.9 | 1.000 | 0.000 |
+| parser_opt_sim_no_gate | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 1.000 | 0.000 |
+| full_system_gate | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 0.000 | 1.000 |
+| oracle_upper_bound | 647.5 | [603.5, 695.7] | 0.932 | 1.82 | 0.0 | 1.000 | 0.000 |
 
-## Parser metrics (held-out test split)
+## Risk-coverage / selective-prediction curve
 
-- fa_test: n=12, accuracy=0.833, Brier=0.322, ECE=0.167, duration MAE=1.250h
+| min_conf | max_tail | max_shortfall | automation | selective err | global unsafe |
+|---:|---:|---:|---:|---:|---:|
+| 0.90 | 0.05 | 0.05 | 0.000 | 0.000 | 0.000 |
+| 0.80 | 0.15 | 0.05 | 0.000 | 0.000 | 0.000 |
+| 0.70 | 0.25 | 0.05 | 0.000 | 0.000 | 0.000 |
+| 0.60 | 0.25 | 0.10 | 0.000 | 0.000 | 0.000 |
+| 0.55 | 0.25 | 0.20 | 0.000 | 0.000 | 0.000 |
+| 0.45 | 0.35 | 0.35 | 0.008 | 1.000 | 0.008 |
+| 0.35 | 0.50 | 0.60 | 0.575 | 1.000 | 0.575 |
+| 0.20 | 0.80 | 1.00 | 0.575 | 1.000 | 0.575 |
+| 0.00 | 1.00 | 1.00 | 0.575 | 1.000 | 0.575 |
+
+## Multi-network & simultaneous-disruption suite
+
+| case | stores | vehicles | extra blocked | gate | best cost | service | CVaR95 (h) |
+|---|---:|---:|---:|---|---:|---:|---:|
+| small | 3 | 2 | 0 | human_review | 643.9 | 0.930 | 1.64 |
+| medium | 6 | 4 | 0 | human_review | 1213.7 | 0.945 | 1.27 |
+| large | 10 | 6 | 0 | human_review | 1601.4 | 0.952 | 2.11 |
+| small_simultaneous_2edges | 3 | 2 | 1 | human_review | 706.1 | 0.930 | 3.10 |
+| medium_simultaneous_2edges | 6 | 4 | 2 | human_review | 1511.6 | 0.933 | 1.09 |
+
+## Parser metrics (held-out test & out-of-template OOD)
+
+- fa_test: n=12, accuracy=0.833, Brier=0.334, ECE=0.184, duration MAE=1.250h
 - en_test: n=12, accuracy=0.833, Brier=0.319, ECE=0.162, duration MAE=0.750h
-- overall_test: n=24, accuracy=0.833, Brier=0.321, ECE=0.165, duration MAE=1.000h
+- overall_test: n=24, accuracy=0.833, Brier=0.327, ECE=0.173, duration MAE=1.000h
+- ood_fa: n=20, accuracy=0.800, Brier=0.295, ECE=0.224, duration MAE=0.800h
+- ood_en: n=20, accuracy=0.950, Brier=0.125, ECE=0.281, duration MAE=0.176h
+- ood_overall: n=40, accuracy=0.875, Brier=0.210, ECE=0.253, duration MAE=0.469h
 
 ## Sensitivity (subset of episodes)
 
-- Delay-penalty factor mean full-system cost: {'x0.5': 434.46, 'x1': 569.12, 'x2': 838.45}
+- Delay-penalty factor mean full-system cost: {'x0.5': 504.5, 'x1': 670.5, 'x2': 1002.5}
 - Tail-risk threshold auto-approve rates: {'0.15': {'auto_approve_rate': 0.0, 'n': 30}, '0.25': {'auto_approve_rate': 0.0, 'n': 30}, '0.35': {'auto_approve_rate': 0.0, 'n': 30}}

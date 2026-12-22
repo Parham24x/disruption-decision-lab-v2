@@ -1,0 +1,6 @@
+case,n_stores,n_vehicles,n_extra_blocked_edges,plans_evaluated,gate_outcome,selected_plan,best_mean_cost,best_service_level,best_cvar95_delay_h,best_shortfall_prob
+small,3,2,0,14,human_review,reroute_B_V2,643.91,0.93,1.641,0.4933
+medium,6,4,0,18,human_review,reroute_B_V4,1213.71,0.9449,1.274,0.4267
+large,10,6,0,22,human_review,reroute_S2_V4,1601.38,0.952,2.109,0.4
+small_simultaneous_2edges,3,2,1,14,human_review,solver_ortools,706.07,0.93,3.098,0.4933
+medium_simultaneous_2edges,6,4,2,18,human_review,backup_B,1511.63,0.933,1.087,0.44

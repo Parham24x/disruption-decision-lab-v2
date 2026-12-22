@@ -59,9 +59,7 @@ def test_planner_respects_blocked_edges():
     wait_plans = [p for p in plans if p.strategy == "wait"]
     assert wait_plans
     assert all(
-        a.departure_offset_hours > 0
-        if a.target_node_id == "B"
-        else a.departure_offset_hours >= 0.0
+        a.departure_offset_hours > 0 if a.target_node_id == "B" else a.departure_offset_hours >= 0.0
         for p in wait_plans
         for a in p.assignments
     )
@@ -80,9 +78,7 @@ def test_no_negative_quantities_and_quantities_match_demand():
     demand_b = network.node_by_id("B").demand_units
     for plan in plans:
         assert all(a.quantity_units > 0 for a in plan.assignments)
-        delivered_b = sum(
-            a.quantity_units for a in plan.assignments if a.target_node_id == "B"
-        )
+        delivered_b = sum(a.quantity_units for a in plan.assignments if a.target_node_id == "B")
         if plan.plan_id.startswith("solver_"):
             assert delivered_b == demand_b
         elif any(a.target_node_id == "B" for a in plan.assignments):

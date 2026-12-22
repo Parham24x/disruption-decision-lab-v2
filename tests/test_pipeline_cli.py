@@ -34,9 +34,7 @@ def test_pipeline_demo_invariants():
     assert result.signal.affected_node_id == "B"
     assert result.signal.duration_mean_hours == pytest.approx(6.0, abs=0.6)
     assert demo["plans_evaluated"] >= 3
-    feasible_ids = {
-        p.plan_id for p in result.plans if p.feasible
-    }
+    feasible_ids = {p.plan_id for p in result.plans if p.feasible}
     assert set(result.gate.evaluated_plan_ids) == feasible_ids
     if result.gate.outcome is GateOutcome.HUMAN_REVIEW:
         assert result.executed_plan_id is None
@@ -56,13 +54,12 @@ def test_pipeline_audit_record_written(tmp_path):
 
 def test_pipeline_human_approve_executes_selected():
     message = (EXAMPLES / "message_fa.txt").read_text(encoding="utf-8")
-    result = run_pipeline(
-        message, _network(), reps=30, seed=2, human_decision="approve"
-    )
+    result = run_pipeline(message, _network(), reps=30, seed=2, human_decision="approve")
     if result.gate.selected_plan_id is not None:
         assert result.executed_plan_id == result.gate.selected_plan_id
     assert result.executed_plan_id is None or result.status in {
-        "auto_approved", "approved_by_human"
+        "auto_approved",
+        "approved_by_human",
     }
 
 
@@ -70,10 +67,14 @@ def test_cli_demo_returns_valid_json(capsys):
     rc = cli.main(
         [
             "demo",
-            "--message-file", str(EXAMPLES / "message_fa.txt"),
-            "--network", str(EXAMPLES / "network.json"),
-            "--reps", "30",
-            "--seed", "42",
+            "--message-file",
+            str(EXAMPLES / "message_fa.txt"),
+            "--network",
+            str(EXAMPLES / "network.json"),
+            "--reps",
+            "30",
+            "--seed",
+            "42",
         ]
     )
     assert rc == 0
@@ -99,9 +100,7 @@ def test_replanning_preserves_executed_assignments():
     signal = parse_message(message)
     plans = generate_plans(signal, network)
     reroute = next(p for p in plans if p.strategy == "reroute")
-    outcome = replan(
-        reroute.assignments, message, network, reps=30, seed=3
-    )
+    outcome = replan(reroute.assignments, message, network, reps=30, seed=3)
     assert outcome.preserved_assignments == reroute.assignments
     assert outcome.remaining_demand["B"] == 0.0
     assert any("preserved" in c for c in outcome.changes)

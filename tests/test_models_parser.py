@@ -174,9 +174,9 @@ def test_parser_minutes_and_days():
     assert parse_message(
         "The route to store A is blocked for 90 minutes."
     ).duration_mean_hours == pytest.approx(1.5)
-    assert parse_message(
-        "مسیر فروشگاه ج دو روز مسدود است."
-    ).duration_mean_hours == pytest.approx(48.0)
+    assert parse_message("مسیر فروشگاه ج دو روز مسدود است.").duration_mean_hours == pytest.approx(
+        48.0
+    )
 
 
 def test_parser_no_disruption_message():
@@ -197,7 +197,11 @@ def test_parser_dataset_shape():
     assert sum(r["language"] == "fa" for r in rows) >= 60
     assert sum(r["language"] == "en" for r in rows) >= 60
     assert {r["true_type"] for r in rows} == {
-        "route_blockage", "vehicle_breakdown", "demand_surge",
-        "supplier_delay", "none", "unknown",
+        "route_blockage",
+        "vehicle_breakdown",
+        "demand_surge",
+        "supplier_delay",
+        "none",
+        "unknown",
     }
     assert {r["split"] for r in rows} <= {"train", "validation", "test"}

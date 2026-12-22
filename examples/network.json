@@ -21,6 +21,9 @@
   ],
   "current_time_hours": 0,
   "backup_vehicle_cost": 180,
+  "backup_callout_delay_hours": 1.0,
+  "backup_unavailability_prob": 0.1,
   "split_handling_cost": 35,
-  "delay_penalty_per_unit_hour": 2.0
+  "delay_penalty_per_unit_hour": 2.0,
+  "safety_stock_fraction": 0.0
 }

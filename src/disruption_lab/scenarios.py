@@ -1,8 +1,8 @@
 """Correlated scenario generation from a probabilistic signal.
 
 Uncertainty in the parsed signal (type probabilities, severity and duration
-distributions) directly drives these draws, so parser uncertainty changes
-downstream simulation instead of being a decorative field.
+distributions, edge/vehicle identifiers, backup availability, and secondary
+disruption risk) directly drives these draws.
 """
 
 from dataclasses import dataclass, field
@@ -26,12 +26,15 @@ class ScenarioDraw:
     service_multiplier: float = 1.0
     secondary_disruption: bool = False
     affected_node_id: str | None = None
+    affected_edge_id: str | None = None
+    affected_vehicle_id: str | None = None
+    backup_available: bool = True
+    backup_delay_hours: float = 0.0
+    extra_blockage_edges: tuple[str, ...] = ()
 
 
 def _probability_vector(signal: ProbabilisticSignal) -> np.ndarray:
-    vec = np.array(
-        [signal.type_probabilities.get(t, 0.0) for t in _TYPES], dtype=float
-    )
+    vec = np.array([signal.type_probabilities.get(t, 0.0) for t in _TYPES], dtype=float)
     total = vec.sum()
     if total <= 0:
         raise ValueError("type probabilities must sum to a positive value")
@@ -43,12 +46,12 @@ def generate_scenarios(
     network: NetworkState,
     reps: int,
     seed: int = 42,
+    extra_blockage_edges: tuple[str, ...] = (),
 ) -> list[ScenarioDraw]:
     """Generate ``reps`` seeded, correlated scenario draws.
 
-    A shared latent factor links duration, travel-time and demand draws, so
-    bad outcomes co-occur. The returned list is meant to be reused as common
-    random numbers for every plan evaluation.
+    A shared latent factor links duration, travel-time, service, and demand
+    draws so bad outcomes co-occur.
     """
     if reps < 1:
         raise ValueError("reps must be >= 1")
@@ -62,14 +65,19 @@ def generate_scenarios(
         type_idx = int(rng.choice(len(_TYPES), p=probs))
         dtype = _TYPES[type_idx]
         is_none = dtype is DisruptionType.NONE
+        is_unknown = dtype is DisruptionType.UNKNOWN
 
-        severity = float(
-            np.clip(rng.normal(signal.severity_mean, signal.severity_sd), 0.0, 1.0)
-        )
+        severity = float(np.clip(rng.normal(signal.severity_mean, signal.severity_sd), 0.0, 1.0))
         eff_severity = 0.0 if is_none else severity
 
         if is_none:
             duration = 0.0
+        elif is_unknown:
+            # Epistemic uncertainty: conservative positive duration spread.
+            z_dur = float(rng.standard_normal())
+            base_dur = max(2.0, signal.duration_mean_hours)
+            base_sd = max(1.0, signal.duration_sd_hours)
+            duration = max(0.0, base_dur + base_sd * (0.7 * z_dur + 0.7 * shared))
         else:
             z_dur = float(rng.standard_normal())
             duration = max(
@@ -81,16 +89,19 @@ def generate_scenarios(
         travel: dict[str, float] = {}
         for edge in network.edges:
             z = float(rng.standard_normal())
-            on_affected = signal.affected_node_id is not None and (
-                edge.source == signal.affected_node_id
-                or edge.target == signal.affected_node_id
+            on_affected_edge = signal.affected_edge_id == edge.id or (
+                edge.id in extra_blockage_edges
+            )
+            on_affected_node = signal.affected_node_id is not None and (
+                edge.source == signal.affected_node_id or edge.target == signal.affected_node_id
             )
             boost = 0.0
-            if dtype is DisruptionType.ROUTE_BLOCKAGE and on_affected:
+            if dtype is DisruptionType.ROUTE_BLOCKAGE and (on_affected_edge or on_affected_node):
                 boost = 0.9 * eff_severity
-            travel[edge.id] = float(
-                max(0.5, 1.0 + 0.15 * shared + 0.10 * z + boost)
-            )
+            elif is_unknown:
+                # Unknown disruptions elevate travel variance conservatively.
+                boost = 0.25 * max(0.3, eff_severity)
+            travel[edge.id] = float(max(0.5, 1.0 + 0.15 * shared + 0.10 * z + boost))
 
         demand: dict[str, float] = {}
         for node_id in store_ids:
@@ -101,13 +112,27 @@ def generate_scenarios(
                     boost = 0.6 * eff_severity
                 else:
                     boost = 0.1 * eff_severity
+            elif is_unknown:
+                boost = 0.1 * max(0.3, eff_severity)
             demand[node_id] = float(max(0.7, 1.0 + 0.12 * shared + 0.08 * z + boost))
 
         service_multiplier = float(
-            max(0.7, 1.0 + 0.10 * shared + 0.08 * float(rng.standard_normal()))
+            max(
+                0.7,
+                1.0 + (0.15 if is_unknown else 0.10) * shared + 0.08 * float(rng.standard_normal()),
+            )
         )
         secondary_p = 0.05 if is_none else min(0.6, 0.08 + 0.25 * eff_severity)
         secondary = bool(rng.random() < secondary_p)
+
+        backup_available = bool(rng.random() >= network.backup_unavailability_prob)
+        callout_mean = network.backup_callout_delay_hours
+        if callout_mean > 0:
+            backup_delay = float(
+                max(0.0, callout_mean + 0.25 * callout_mean * float(rng.standard_normal()))
+            )
+        else:
+            backup_delay = 0.0
 
         draws.append(
             ScenarioDraw(
@@ -121,6 +146,11 @@ def generate_scenarios(
                 service_multiplier=service_multiplier,
                 secondary_disruption=secondary,
                 affected_node_id=signal.affected_node_id,
+                affected_edge_id=signal.affected_edge_id,
+                affected_vehicle_id=signal.affected_vehicle_id,
+                backup_available=backup_available,
+                backup_delay_hours=backup_delay,
+                extra_blockage_edges=extra_blockage_edges,
             )
         )
     return draws
