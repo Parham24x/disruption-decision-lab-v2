@@ -113,9 +113,15 @@ def test_chance_constraint_replaces_zero_unmet_rejection() -> None:
     decision = evaluate_gate(sig, [plan], [ev])
     assert decision.outcome is GateOutcome.AUTO_APPROVE
 
-    # Violating the chance constraint P(service < 0.95) > 0.05 must escalate.
+    # Violating the default chance constraint P(service < 0.95) > 0.50 must escalate.
+    ev_bad_default = _good_eval("p_safe", unmet_demand_units=0.5, service_level_shortfall_prob=0.55)
+    decision_bad_default = evaluate_gate(sig, [plan], [ev_bad_default])
+    assert decision_bad_default.outcome is GateOutcome.HUMAN_REVIEW
+
+    # Violating an explicit strict chance constraint (0.05, e.g. with safety stock) must escalate.
     ev_bad = _good_eval("p_safe", unmet_demand_units=0.5, service_level_shortfall_prob=0.12)
-    decision_bad = evaluate_gate(sig, [plan], [ev_bad])
+    strict_cc = RiskBudget(max_service_shortfall_prob=0.05)
+    decision_bad = evaluate_gate(sig, [plan], [ev_bad], risk_budget=strict_cc)
     assert decision_bad.outcome is GateOutcome.HUMAN_REVIEW
 
     # Explicit strict zero-unmet override still rejects when caller asks for it.

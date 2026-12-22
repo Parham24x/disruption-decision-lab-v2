@@ -34,7 +34,8 @@
   recovery policy for the disrupted store) for a small network (one depot,
   three stores, one hub). Larger networks need the solver path exercised at
   scale and multi-commodity constraints.
-- **Nominal chance constraint vs. operational safety.** Under zero safety stock (`safety_stock_fraction = 0.0`), baseline demand noise alone causes `P(service_level < 0.95) ~= 0.40` even with zero disruption, so the strict default gate (`<= 0.05`) escalates all episodes to `human_review`. Benchmark `unsafe_auto_rate` and the risk-coverage curve therefore report operational safety breaches (`tail_risk > 0.25`, `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws.
+- **Nominal chance constraint vs. operational safety.** Under zero safety stock (`safety_stock_fraction = 0.0`), baseline demand noise alone causes `P(service_level < 0.95) ~= 0.40` even with zero disruption, so `RiskBudget.max_service_shortfall_prob` defaults to `0.50` (giving 55% auto-approve / 45% escalation on the benchmark); pass `0.05` explicitly when safety stock is buffered. Benchmark `unsafe_auto_rate` and the risk-coverage curve therefore report operational safety breaches (`tail_risk > 0.25`, `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws.
+- **Scenario travel-time variance.** `edge.travel_sd_hours` is used in the planner's uncertainty buffer, whereas the scenario generator currently samples multiplicative edge travel noise from a shared latent factor (`0.15 * shared + 0.10 * z`).
 - **Calibration honesty.** Temperature/conformal helpers are simple
   fallbacks; they do not establish formal coverage guarantees without
   exchangeability, and the parser is labelled uncalibrated unless enough

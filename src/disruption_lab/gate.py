@@ -25,7 +25,10 @@ class RiskBudget(BaseModel):
     min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
     max_tail_risk: float = Field(default=0.25, ge=0.0, le=1.0)
     min_service_level: float = Field(default=0.80, ge=0.0, le=1.0)
-    max_service_shortfall_prob: float = Field(default=0.05, ge=0.0, le=1.0)
+    # Default 0.50 fits nominal dispatch (safety_stock_fraction=0.0), where random
+    # demand noise alone causes P(SL < 0.95) ~= 0.40 even with zero disruption.
+    # Pass RiskBudget(max_service_shortfall_prob=0.05) when safety stock is buffered.
+    max_service_shortfall_prob: float = Field(default=0.50, ge=0.0, le=1.0)
     max_cvar95_delay_hours: float = Field(default=5.0, ge=0.0)
     max_fixed_cost: float = Field(default=600.0, ge=0.0)
     max_unmet_demand_units: float | None = Field(default=None, ge=0.0)

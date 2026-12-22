@@ -23,8 +23,8 @@
 - **Operational safety vs. chance constraint:** `unsafe_auto_rate` and the
   risk-coverage curve evaluate severe operational breaches (`tail_risk > 0.25`,
   `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws, separated from the
-  strict nominal chance constraint `P(SL < 0.95) <= 0.05` (which escalates
-  conservatively under zero safety stock).
+  default nominal chance constraint `P(SL < 0.95) <= 0.50` (calibrated for
+  zero safety stock; pass `0.05` explicitly when safety stock is buffered).
 - **Fair baselines:** `heuristic_only` respects single-trip vehicle capacity,
   and `deterministic_opt_only` uses deterministic point-estimate cost
   (mean travel, loading, return legs, wait offsets, split cost, and deadline

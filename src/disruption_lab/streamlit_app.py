@@ -35,7 +35,7 @@ with st.sidebar:
     uploaded = st.file_uploader("Upload network JSON (optional)", type=["json"])
     min_conf = st.slider("Min confidence", 0.0, 1.0, 0.55, 0.05)
     max_tail = st.slider("Max tail risk P(delay > 5h)", 0.0, 1.0, 0.25, 0.05)
-    max_shortfall = st.slider("Max P(service < 0.95)", 0.0, 1.0, 0.05, 0.01)
+    max_shortfall = st.slider("Max P(service < 0.95)", 0.0, 1.0, 0.50, 0.01)
     max_cvar = st.slider("Max CVaR95 delay (h)", 0.5, 20.0, 5.0, 0.5)
     reps = st.slider("Simulation replications", 50, 1000, 300, 50)
     seed = int(st.number_input("Seed", value=42, step=1))

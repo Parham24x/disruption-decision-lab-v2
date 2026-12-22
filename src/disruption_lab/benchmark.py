@@ -905,10 +905,11 @@ def _write_report(path: Path, result: dict) -> None:
         f"evaluation replications also {proto['evaluation_reps']} on separate draws.",
         "- `heuristic_only` baseline is parser-independent (static network dispatch).",
         (
-            "- Default risk gate enforces `P(service_level < 0.95) <= 0.05` before "
-            "auto-approval. Under nominal dispatch (`safety_stock_fraction = 0.0`), "
-            "baseline demand noise alone gives `P(SL < 0.95) ~= 0.40` even with zero "
-            "disruption, so the gate conservatively escalates to `human_review`."
+            "- Default risk gate enforces `P(service_level < 0.95) <= 0.50` before "
+            "auto-approval (calibrated for nominal dispatch with `safety_stock_fraction = 0.0`, "
+            "where baseline demand noise alone gives `P(SL < 0.95) ~= 0.40` even with zero "
+            "disruption; pass `RiskBudget(max_service_shortfall_prob=0.05)` when safety stock is "
+            "buffered)."
         ),
         (
             "- Operational safety metric (`unsafe auto` / `selective err`) measures "

@@ -8,7 +8,7 @@ Default repository weights are **`w_cvar = 25`**, **`w_tail = 200`**. Note that 
 
 - Evaluated plans: 14 (Pareto-optimal candidates: 3)
 - Pareto-optimal plan IDs: **reroute_B_V2, backup_B, solver_ortools**
-- Gate outcome: `human_review`, selected plan: **`reroute_B_V2`**
+- Gate outcome: `auto_approve`, selected plan: **`reroute_B_V2`**
 - Default weights winner: **`reroute_B_V2`** (score 687.31, mean cost 634.91, CVaR95 2.08h)
 - Distinct winning plans across grid: **reroute_B_V2**
 
