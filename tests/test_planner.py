@@ -58,7 +58,13 @@ def test_planner_respects_blocked_edges():
     assert any(p.strategy == "reroute" for p in plans)
     wait_plans = [p for p in plans if p.strategy == "wait"]
     assert wait_plans
-    assert all(a.departure_offset_hours > 0 for p in wait_plans for a in p.assignments)
+    assert all(
+        a.departure_offset_hours > 0
+        if a.target_node_id == "B"
+        else a.departure_offset_hours >= 0.0
+        for p in wait_plans
+        for a in p.assignments
+    )
 
 
 def test_solver_backend_available_and_used():

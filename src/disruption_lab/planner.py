@@ -326,6 +326,7 @@ def _baseline_assignments_for_unaffected(
     unaffected_stores: list[Node],
     vehicles: list,
     path_assignments_fn,
+    diagnostics: list[str] | None = None,
 ) -> list[ShipmentAssignment]:
     """Build baseline delivery assignments for stores not targeted by the disruption.
 
@@ -346,11 +347,17 @@ def _baseline_assignments_for_unaffected(
         path = min(usable, key=lambda p: sum(e.cost_per_trip for e in p))
         eligible = [v for v in vehicles if v.capacity_units >= store.demand_units]
         if not eligible:
+            if diagnostics is not None:
+                diagnostics.append(
+                    f"baseline_{store.id}: no vehicle capacity >= demand {store.demand_units}"
+                )
             continue
         # Prefer least-loaded eligible vehicle for realistic fleet balance.
         veh = min(eligible, key=lambda v: (veh_load[v.id], _est_path_cost(network, path, v.id)))
         veh_load[veh.id] += store.demand_units
-        out.extend(path_assignments_fn(path, veh.id, store.demand_units, offset=0.0, priority=3 + idx))
+        out.extend(
+            path_assignments_fn(path, veh.id, store.demand_units, offset=0.0, priority=3 + idx)
+        )
     return out
 
 
@@ -408,7 +415,7 @@ def generate_plans(
         return out
 
     baseline = _baseline_assignments_for_unaffected(
-        network, source.id, unaffected_stores, vehicles, path_assignments
+        network, source.id, unaffected_stores, vehicles, path_assignments, diagnostics
     )
 
     # Reserve 1 slot so the solver plan is never dropped by max_plans.
@@ -422,12 +429,18 @@ def generate_plans(
     if direct is not None:
         for veh in vehicles:
             if veh.capacity_units >= demand:
+                wait_leg = path_assignments([direct], veh.id, demand, offset=round(duration, 3))
                 add_template(_make_plan(
                     f"wait_{node_tag}_{veh.id}",
                     "wait",
-                    [*path_assignments([direct], veh.id, demand, offset=round(duration, 3)), *baseline],
+                    [*wait_leg, *baseline],
                     0.0, network, diagnostics, allow_blocked_edge=True,
                 ))
+            elif diagnostics is not None:
+                diagnostics.append(
+                    f"wait_{node_tag}_{veh.id}: vehicle {veh.id} capacity "
+                    f"{veh.capacity_units} below demand {demand}"
+                )
         if vehicles and vehicles[0].capacity_units >= demand:
             add_template(_make_plan(
                 f"wait_{node_tag}_early",
@@ -451,15 +464,26 @@ def generate_plans(
                     [*path_assignments(alt_path, veh.id, demand), *baseline],
                     0.0, network, diagnostics,
                 ))
+            elif diagnostics is not None:
+                diagnostics.append(
+                    f"reroute_{node_tag}_{veh.id}: vehicle {veh.id} capacity "
+                    f"{veh.capacity_units} below demand {demand}"
+                )
 
     # Backup-vehicle plan on the direct edge.
-    if direct is not None and _backup_capacity(network) >= demand:
-        add_template(_make_plan(
-            f"backup_{node_tag}",
-            "backup_vehicle",
-            [*path_assignments([direct], BACKUP_VEHICLE_ID, demand), *baseline],
-            network.backup_vehicle_cost, network, diagnostics, use_backup=True,
-        ))
+    if direct is not None:
+        if _backup_capacity(network) >= demand:
+            add_template(_make_plan(
+                f"backup_{node_tag}",
+                "backup_vehicle",
+                [*path_assignments([direct], BACKUP_VEHICLE_ID, demand), *baseline],
+                network.backup_vehicle_cost, network, diagnostics, use_backup=True,
+            ))
+        elif diagnostics is not None:
+            diagnostics.append(
+                f"backup_{node_tag}: backup vehicle capacity "
+                f"{_backup_capacity(network)} below demand {demand}"
+            )
 
     # Split plans on the direct edge across the first two vehicles.
     if direct is not None and len(vehicles) >= 2:
@@ -541,6 +565,8 @@ def generate_plans(
             if solver_plan is not None and len(plans) < max_plans:
                 plans.append(solver_plan)
         elif diagnostics is not None:
-            diagnostics.append("solver: no feasible vehicle assignment")
+            diagnostics.append(
+                "solver: no feasible vehicle assignment (insufficient capacity)"
+            )
 
     return plans[:max_plans]

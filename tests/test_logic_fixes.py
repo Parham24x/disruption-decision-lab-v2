@@ -162,9 +162,15 @@ def test_planner_solver_fallback_without_pulp_does_not_crash():
 
 
 def test_gate_filters_severe_plan_before_least_bad():
-    p_severe = RecoveryPlan(plan_id="severe", strategy="wait", assignments=[], feasible=True)
-    p_mild = RecoveryPlan(plan_id="mild", strategy="reroute", assignments=[], feasible=True)
-    p_missing = RecoveryPlan(plan_id="no_eval", strategy="wait", assignments=[], feasible=True)
+    p_severe = RecoveryPlan(
+        plan_id="severe", strategy="wait", assignments=[], fixed_cost=0.0, feasible=True
+    )
+    p_mild = RecoveryPlan(
+        plan_id="mild", strategy="reroute", assignments=[], fixed_cost=0.0, feasible=True
+    )
+    p_missing = RecoveryPlan(
+        plan_id="no_eval", strategy="wait", assignments=[], fixed_cost=0.0, feasible=True
+    )
 
     # severe has lower cost & lower score, but service_level < 0.50
     ev_severe = _ev("severe", cost=100, cvar=1.0, tail=0.20, service=0.30, unmet=50.0)
@@ -192,12 +198,29 @@ def test_simulation_vehicle_breakdown_affects_only_one_vehicle():
         plan_id="two_veh",
         strategy="reroute",
         assignments=[
-            ShipmentAssignment(vehicle_id="V1", source_node_id="D", target_node_id="A", edge_id="D-A", quantity_units=40),
-            ShipmentAssignment(vehicle_id="V2", source_node_id="D", target_node_id="C", edge_id="D-C", quantity_units=30),
+            ShipmentAssignment(
+                vehicle_id="V1",
+                source_node_id="D",
+                target_node_id="A",
+                edge_id="D-A",
+                quantity_units=40,
+                departure_offset_hours=0.0,
+            ),
+            ShipmentAssignment(
+                vehicle_id="V2",
+                source_node_id="D",
+                target_node_id="C",
+                edge_id="D-C",
+                quantity_units=30,
+                departure_offset_hours=0.0,
+            ),
         ],
+        fixed_cost=0.0,
         feasible=True,
     )
     scenario_bd = ScenarioDraw(
+        rep_index=0,
+        shared_factor=0.0,
         disruption_type=DisruptionType.VEHICLE_BREAKDOWN,
         affected_node_id="A",
         severity=1.0,
@@ -207,6 +230,8 @@ def test_simulation_vehicle_breakdown_affects_only_one_vehicle():
         service_multiplier=1.0,
     )
     scenario_ok = ScenarioDraw(
+        rep_index=0,
+        shared_factor=0.0,
         disruption_type=DisruptionType.NONE,
         affected_node_id="A",
         severity=0.0,
@@ -226,8 +251,12 @@ def test_simulation_vehicle_breakdown_affects_only_one_vehicle():
 
 def test_simulation_zero_delivered_reports_nonzero_delay():
     net = _sample_network()
-    empty_plan = RecoveryPlan(plan_id="empty", strategy="wait", assignments=[], feasible=True)
+    empty_plan = RecoveryPlan(
+        plan_id="empty", strategy="wait", assignments=[], fixed_cost=0.0, feasible=True
+    )
     scenario = ScenarioDraw(
+        rep_index=0,
+        shared_factor=0.0,
         disruption_type=DisruptionType.ROUTE_BLOCKAGE,
         affected_node_id="B",
         severity=0.8,
