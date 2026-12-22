@@ -128,6 +128,20 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_sensitivity(args: argparse.Namespace) -> int:
+    from disruption_lab.benchmark import run_pareto_sensitivity
+
+    summary = run_pareto_sensitivity(
+        message_file=args.message_file,
+        network_file=args.network,
+        reps=args.reps,
+        seed=args.seed,
+        out_dir=Path(args.out_dir),
+    )
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="disruption-lab")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -163,6 +177,15 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--split", default="validation")
     cal.add_argument("--test-split", default="test")
     cal.set_defaults(func=_cmd_calibrate)
+    sens = sub.add_parser(
+        "sensitivity", help="Generate Pareto front and weight-sensitivity artifacts for the demo"
+    )
+    sens.add_argument("--message-file", default=str(_REPO_ROOT / "examples" / "message_en.txt"))
+    sens.add_argument("--network", default=str(_REPO_ROOT / "examples" / "network.json"))
+    sens.add_argument("--reps", type=int, default=500)
+    sens.add_argument("--seed", type=int, default=42)
+    sens.add_argument("--out-dir", default=str(_REPO_ROOT / "results"))
+    sens.set_defaults(func=_cmd_sensitivity)
     return parser
 
 

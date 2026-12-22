@@ -48,22 +48,23 @@ Pairing a bilingual probabilistic parser (with negation/resolution awareness and
 
 ## Key Results
 
-All figures below come directly from `results/benchmark.json` (regenerated synthetic benchmark at commit `1c4a6c9`: **120 episodes** across 3 master seeds `[123, 124, 125]`, **150 decision & 150 evaluation replications** on separate seeds, `ortools` solver active, parser-independent `heuristic_only` baseline, no live LLM/Jev model used).
+All figures below come directly from `results/benchmark.json` (regenerated synthetic benchmark after metric & baseline fixes: **120 episodes** across 3 master seeds `[123, 124, 125]`, **150 decision & 150 evaluation replications** on separate seeds, `ortools` solver active, parser-independent `heuristic_only` baseline, no live LLM/Jev model used).
 
 | Arm | Mean Cost | 95% CI | Service | CVaR95 Delay (h) | Regret | Unsafe Auto | Escalation |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `heuristic_only` | 655.8 | [609.5, 707.5] | 0.933 | 2.17 | 8.3 | 1.000 | 0.000 |
-| `parser_heuristic` | 1271.8 | [1104.2, 1436.3] | 0.933 | 5.76 | 624.2 | 1.000 | 0.000 |
-| `deterministic_opt_only` | 1401.3 | [1245.3, 1563.5] | 0.933 | 6.72 | 753.7 | 1.000 | 0.000 |
-| `parser_sim_no_gate` | 751.4 | [694.3, 808.4] | 0.932 | 2.59 | 103.9 | 1.000 | 0.000 |
-| `parser_opt_sim_no_gate` | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 1.000 | 0.000 |
+| `heuristic_only` | 698.9 | [648.3, 752.9] | 0.933 | 2.38 | 51.4 | 0.217 | 0.000 |
+| `parser_heuristic` | 1271.8 | [1104.2, 1436.3] | 0.933 | 5.76 | 624.2 | 0.367 | 0.000 |
+| `deterministic_opt_only` | 741.9 | [696.4, 790.8] | 0.933 | 3.13 | 94.4 | 0.217 | 0.000 |
+| `parser_sim_no_gate` | 751.4 | [694.3, 808.4] | 0.932 | 2.59 | 103.9 | 0.183 | 0.000 |
+| `parser_opt_sim_no_gate` | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 0.175 | 0.000 |
 | **`full_system_gate`** | **665.2** | **[615.6, 719.2]** | **0.933** | **2.01** | **17.6** | **0.000** | **1.000** |
-| `oracle_upper_bound` | 647.5 | [603.5, 695.7] | 0.932 | 1.82 | 0.0 | 1.000 | 0.000 |
+| `oracle_upper_bound` | 647.5 | [603.5, 695.7] | 0.932 | 1.82 | 0.0 | 0.167 | 0.000 |
 
+- **Metric definitions**: `Unsafe Auto` measures operational safety breaches (`tail_risk > 0.25`, `service < 0.80`, or `CVaR95 > 5.0h`), separated from the strict nominal chance constraint `P(SL < 0.95) <= 0.05` (which triggers conservative `human_review` when `safety_stock_fraction = 0.0` because baseline demand noise alone gives `P(SL < 0.95) ~= 0.40`). `heuristic_only` respects single-trip vehicle capacity, and `deterministic_opt_only` uses full deterministic point-estimate cost (including wait offsets and deadline delays) without stochastic variance.
 - **Parser (held-out template test, `n = 24`)**: FA `0.833`, EN `0.833`, overall `0.833` (Brier `0.327`, duration MAE `1.000h`).
 - **Parser (out-of-template synthetic OOD, `n = 40`)**: FA `0.800`, EN `0.950`, overall `0.875` (Brier `0.210`, duration MAE `0.469h`).
 - **Calibration (no in-sample leakage)**: Temperature scaling fitted on `validation` (`n = 24`, `T = 1.25`) and evaluated on held-out `test` (`n = 24`).
-- **Generated visual artifacts**: [`results/benchmark_cost_service.png`](results/benchmark_cost_service.png) · [`results/benchmark_risk_coverage.png`](results/benchmark_risk_coverage.png) · [`results/benchmark_risk_escalation.png`](results/benchmark_risk_escalation.png) · [`results/pareto_front.png`](results/pareto_front.png) · [`results/parser_calibration.png`](results/parser_calibration.png).
+- **Generated visual artifacts**: [`results/benchmark_cost_service.png`](results/benchmark_cost_service.png) · [`results/benchmark_risk_coverage.png`](results/benchmark_risk_coverage.png) · [`results/benchmark_risk_escalation.png`](results/benchmark_risk_escalation.png) · [`results/pareto_front.png`](results/pareto_front.png) · [`results/pareto_sensitivity.png`](results/pareto_sensitivity.png) · [`results/parser_calibration.png`](results/parser_calibration.png).
 
 <details>
 <summary><strong>Multi-network & simultaneous disruptions (<code>results/benchmark_networks.csv</code>)</strong></summary>
@@ -105,6 +106,7 @@ python -m disruption_lab.cli demo --message-file examples/message_en.txt --netwo
 python -m disruption_lab.cli parser-eval
 python -m disruption_lab.cli calibrate
 python -m disruption_lab.cli benchmark --scenarios 120 --reps 150 --seed 123
+python -m disruption_lab.cli sensitivity --reps 500 --seed 42
 
 # Tests and lint
 python -m pytest -q
@@ -117,14 +119,14 @@ python -m ruff format --check src tests
 
 <br>
 
-**Input (`examples/message_fa.txt`):**
-> مسیر فروشگاه ب به دلیل ترافیک سنگین حدود شش ساعت مسدود است و وضعیت شدید گزارش شده است.
+**Input (`examples/message_en.txt`):**
+> The route to store B is blocked for about six hours due to heavy traffic and the disruption is severe.
 
 **Output (`examples/expected_demo_output.json`, 500 reps, seed 42):**
-- Signal: `route_blockage`, node `B`, duration `6.0h`, severity `0.85`, confidence `0.774`.
+- Signal: `route_blockage`, node `B`, duration `6.0h`, severity `0.85`, confidence `0.644`.
 - Plans evaluated: `14` (full-network recovery templates + `solver_ortools`).
-- Pareto-optimal plans: `reroute_B_V2`.
-- Gate outcome: `human_review`, selected `reroute_B_V2`.
+- Pareto-optimal plans: `reroute_B_V2`, `backup_B`, `solver_ortools`.
+- Gate outcome: `human_review`, selected `reroute_B_V2` (mean cost `634.9`, score `687.3`, CVaR95 `2.08h`, shortfall `0.444`).
 
 **Optional interactive UI:**
 ```bash

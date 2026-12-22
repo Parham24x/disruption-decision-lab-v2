@@ -11,7 +11,7 @@
   still miss novel phrasings, sarcasm, nested negation and domain jargon.
   Ambiguous messages intentionally spread probability mass and lower
   confidence; `unknown` is a real outcome, not a failure to hide.
-- **Simulation simplifications.** No vehicle return legs, dock contention
+- **Simulation simplifications.** Deadhead return legs are modeled symmetrically, dock contention
   only while loading, backup vehicle abstracted to the largest fleet
   capacity, disruption effects encoded as documented rules rather than
   physical traffic models. `VEHICLE_BREAKDOWN` now delays only one selected
@@ -26,12 +26,15 @@
   weights — it cannot capture non-convex preferences or replace interactive
   inspection of the full Pareto frontier. See `results/pareto_sensitivity.md`
   and `results/pareto_sensitivity.png` for a weight-grid sensitivity check
-  (where the winner flips from `wait_B_V2` at `w_cvar=0` to `reroute_B_V1`
-  once tail delay carries positive weight).
+  (regenerated directly from the canonical demo via
+  `python -m disruption_lab.cli sensitivity --reps 500 --seed 42`, where
+  `reroute_B_V2` wins consistently across the full grid with default score
+  `687.31` and mean cost `634.91`).
 - **Planner scope.** Full-delivery plans (baseline for unaffected stores +
   recovery policy for the disrupted store) for a small network (one depot,
   three stores, one hub). Larger networks need the solver path exercised at
   scale and multi-commodity constraints.
+- **Nominal chance constraint vs. operational safety.** Under zero safety stock (`safety_stock_fraction = 0.0`), baseline demand noise alone causes `P(service_level < 0.95) ~= 0.40` even with zero disruption, so the strict default gate (`<= 0.05`) escalates all episodes to `human_review`. Benchmark `unsafe_auto_rate` and the risk-coverage curve therefore report operational safety breaches (`tail_risk > 0.25`, `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws.
 - **Calibration honesty.** Temperature/conformal helpers are simple
   fallbacks; they do not establish formal coverage guarantees without
   exchangeability, and the parser is labelled uncalibrated unless enough

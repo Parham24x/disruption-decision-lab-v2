@@ -32,16 +32,16 @@
     {
       "arm": "heuristic_only",
       "n_episodes": 120,
-      "mean_cost": 655.84,
-      "cost_ci_low": 609.51,
-      "cost_ci_high": 707.53,
+      "mean_cost": 698.94,
+      "cost_ci_low": 648.3,
+      "cost_ci_high": 752.92,
       "mean_service_level": 0.9335,
       "mean_shortfall_prob": 0.4588,
-      "mean_delay_hours": 0.6014,
-      "p95_delay_hours": 1.738,
-      "cvar95_delay_hours": 2.175,
-      "mean_regret_vs_oracle": 8.29,
-      "unsafe_auto_rate": 1.0,
+      "mean_delay_hours": 0.6799,
+      "p95_delay_hours": 1.8984,
+      "cvar95_delay_hours": 2.3791,
+      "mean_regret_vs_oracle": 51.39,
+      "unsafe_auto_rate": 0.2167,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
       "mean_latency_s": 0.0
@@ -58,7 +58,7 @@
       "p95_delay_hours": 5.1931,
       "cvar95_delay_hours": 5.7631,
       "mean_regret_vs_oracle": 624.2,
-      "unsafe_auto_rate": 1.0,
+      "unsafe_auto_rate": 0.3667,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
       "mean_latency_s": 0.0
@@ -66,16 +66,16 @@
     {
       "arm": "deterministic_opt_only",
       "n_episodes": 120,
-      "mean_cost": 1401.28,
-      "cost_ci_low": 1245.32,
-      "cost_ci_high": 1563.47,
+      "mean_cost": 741.91,
+      "cost_ci_low": 696.42,
+      "cost_ci_high": 790.83,
       "mean_service_level": 0.9335,
       "mean_shortfall_prob": 0.4588,
-      "mean_delay_hours": 3.8729,
-      "p95_delay_hours": 6.048,
-      "cvar95_delay_hours": 6.7217,
-      "mean_regret_vs_oracle": 753.73,
-      "unsafe_auto_rate": 1.0,
+      "mean_delay_hours": 0.9213,
+      "p95_delay_hours": 2.5611,
+      "cvar95_delay_hours": 3.1339,
+      "mean_regret_vs_oracle": 94.36,
+      "unsafe_auto_rate": 0.2167,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
       "mean_latency_s": 0.0
@@ -92,10 +92,10 @@
       "p95_delay_hours": 2.1004,
       "cvar95_delay_hours": 2.5863,
       "mean_regret_vs_oracle": 103.86,
-      "unsafe_auto_rate": 1.0,
+      "unsafe_auto_rate": 0.1833,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
-      "mean_latency_s": 0.1025
+      "mean_latency_s": 0.1142
     },
     {
       "arm": "parser_opt_sim_no_gate",
@@ -109,10 +109,10 @@
       "p95_delay_hours": 1.6023,
       "cvar95_delay_hours": 2.0082,
       "mean_regret_vs_oracle": 17.62,
-      "unsafe_auto_rate": 1.0,
+      "unsafe_auto_rate": 0.175,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
-      "mean_latency_s": 0.1025
+      "mean_latency_s": 0.1142
     },
     {
       "arm": "full_system_gate",
@@ -129,7 +129,7 @@
       "unsafe_auto_rate": 0.0,
       "escalation_rate": 1.0,
       "infeasible_exec_rate": 0.0,
-      "mean_latency_s": 0.1025
+      "mean_latency_s": 0.1142
     },
     {
       "arm": "oracle_upper_bound",
@@ -143,7 +143,7 @@
       "p95_delay_hours": 1.4236,
       "cvar95_delay_hours": 1.819,
       "mean_regret_vs_oracle": 0.0,
-      "unsafe_auto_rate": 1.0,
+      "unsafe_auto_rate": 0.1667,
       "escalation_rate": 0.0,
       "infeasible_exec_rate": 0.0,
       "mean_latency_s": 0.0
@@ -210,9 +210,9 @@
       "max_tail_risk": 0.35,
       "max_shortfall_prob": 0.35,
       "automation_rate": 0.0083,
-      "selective_error_rate": 1.0,
-      "global_unsafe_auto_rate": 0.0083,
-      "mean_auto_cost": 539.86,
+      "selective_error_rate": 0.0,
+      "global_unsafe_auto_rate": 0.0,
+      "mean_auto_cost": 580.34,
       "n_auto": 1,
       "n_total": 120
     },
@@ -221,9 +221,9 @@
       "max_tail_risk": 0.5,
       "max_shortfall_prob": 0.6,
       "automation_rate": 0.575,
-      "selective_error_rate": 1.0,
-      "global_unsafe_auto_rate": 0.575,
-      "mean_auto_cost": 545.06,
+      "selective_error_rate": 0.0,
+      "global_unsafe_auto_rate": 0.0,
+      "mean_auto_cost": 518.32,
       "n_auto": 69,
       "n_total": 120
     },
@@ -232,9 +232,9 @@
       "max_tail_risk": 0.8,
       "max_shortfall_prob": 1.0,
       "automation_rate": 0.575,
-      "selective_error_rate": 1.0,
-      "global_unsafe_auto_rate": 0.575,
-      "mean_auto_cost": 545.06,
+      "selective_error_rate": 0.0,
+      "global_unsafe_auto_rate": 0.0,
+      "mean_auto_cost": 518.32,
       "n_auto": 69,
       "n_total": 120
     },
@@ -243,9 +243,9 @@
       "max_tail_risk": 1.0,
       "max_shortfall_prob": 1.0,
       "automation_rate": 0.575,
-      "selective_error_rate": 1.0,
-      "global_unsafe_auto_rate": 0.575,
-      "mean_auto_cost": 545.06,
+      "selective_error_rate": 0.0,
+      "global_unsafe_auto_rate": 0.0,
+      "mean_auto_cost": 518.32,
       "n_auto": 69,
       "n_total": 120
     }

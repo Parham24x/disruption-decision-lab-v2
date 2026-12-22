@@ -48,22 +48,23 @@
 
 ## نتایج کلیدی
 
-همهٔ اعداد زیر مستقیماً از `results/benchmark.json` بازتولیدشده در کامیت `1c4a6c9` استخراج شده‌اند (**۱۲۰ اپیزود** در ۳ بذر اصلی `[123, 124, 125]`، **۱۵۰ تکرار تصمیم و ۱۵۰ تکرار ارزیابی** روی بذرهای مجزا، حل‌کنندهٔ فعال `ortools` و بیس‌لاین مستقل از پارسر `heuristic_only`، بدون استفاده از مدل زندهٔ LLM/Jev).
+همهٔ اعداد زیر مستقیماً از `results/benchmark.json` بازتولیدشده پس از اصلاح معیارها و بیس‌لاین‌ها استخراج شده‌اند (**۱۲۰ اپیزود** در ۳ بذر اصلی `[123, 124, 125]`، **۱۵۰ تکرار تصمیم و ۱۵۰ تکرار ارزیابی** روی بذرهای مجزا، حل‌کنندهٔ فعال `ortools` و بیس‌لاین مستقل از پارسر `heuristic_only`، بدون استفاده از مدل زندهٔ LLM/Jev).
 
 | بازو (Arm) | میانگین هزینه | فاصله اطمینان ۹۵٪ | سطح سرویس | CVaR95 تأخیر (ساعت) | پشیمانی (Regret) | اجرای ناامن | ارجاع به انسان |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `heuristic_only` | 655.8 | [609.5, 707.5] | 0.933 | 2.17 | 8.3 | 1.000 | 0.000 |
-| `parser_heuristic` | 1271.8 | [1104.2, 1436.3] | 0.933 | 5.76 | 624.2 | 1.000 | 0.000 |
-| `deterministic_opt_only` | 1401.3 | [1245.3, 1563.5] | 0.933 | 6.72 | 753.7 | 1.000 | 0.000 |
-| `parser_sim_no_gate` | 751.4 | [694.3, 808.4] | 0.932 | 2.59 | 103.9 | 1.000 | 0.000 |
-| `parser_opt_sim_no_gate` | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 1.000 | 0.000 |
+| `heuristic_only` | 698.9 | [648.3, 752.9] | 0.933 | 2.38 | 51.4 | 0.217 | 0.000 |
+| `parser_heuristic` | 1271.8 | [1104.2, 1436.3] | 0.933 | 5.76 | 624.2 | 0.367 | 0.000 |
+| `deterministic_opt_only` | 741.9 | [696.4, 790.8] | 0.933 | 3.13 | 94.4 | 0.217 | 0.000 |
+| `parser_sim_no_gate` | 751.4 | [694.3, 808.4] | 0.932 | 2.59 | 103.9 | 0.183 | 0.000 |
+| `parser_opt_sim_no_gate` | 665.2 | [615.6, 719.2] | 0.933 | 2.01 | 17.6 | 0.175 | 0.000 |
 | **`full_system_gate`** | **665.2** | **[615.6, 719.2]** | **0.933** | **2.01** | **17.6** | **0.000** | **1.000** |
-| `oracle_upper_bound` | 647.5 | [603.5, 695.7] | 0.932 | 1.82 | 0.0 | 1.000 | 0.000 |
+| `oracle_upper_bound` | 647.5 | [603.5, 695.7] | 0.932 | 1.82 | 0.0 | 0.167 | 0.000 |
 
+- **تعریف معیارها**: ستون «اجرای ناامن» نقض ایمنی عملیاتی (`tail_risk > 0.25` یا `service < 0.80` یا `CVaR95 > 5.0h`) را جدا از قید شانس اسمی `P(SL < 0.95) <= 0.05` می‌سنجد (چون با `safety_stock_fraction = 0.0` حتی بدون هیچ اختلالی `P(SL < 0.95) ~= 0.40` است و گیت محافظه‌کارانه به `human_review` ارجاع می‌دهد). بیس‌لاین `heuristic_only` محدودیت ظرفیت تک‌سفر خودرو را رعایت می‌کند و `deterministic_opt_only` هزینهٔ کامل برآورد نقطه‌ای (شامل تأخیر انتظار و جریمهٔ دیرکرد) را بدون واریانس تصادفی لحاظ می‌کند.
 - **پارسر (دادهٔ نگه‌داشته‌شدهٔ قالبی، `n = 24`)**: فارسی `0.833`، انگلیسی `0.833`، کل `0.833` (Brier `0.327`، خطای مدت `1.000h`).
 - **پارسر (دادهٔ خارج از قالب مصنوعی OOD، `n = 40`)**: فارسی `0.800`، انگلیسی `0.950`، کل `0.875` (Brier `0.210`، خطای مدت `0.469h`).
 - **کالیبراسیون (بدون نشت درون‌نمونه‌ای)**: مقیاس‌دهی دمایی روی `validation` (`n = 24`، `T = 1.25`) برازش شده و روی `test` مستقل (`n = 24`) ارزیابی شده است.
-- **نمودارهای بازتولیدشده**: [`results/benchmark_cost_service.png`](results/benchmark_cost_service.png) · [`results/benchmark_risk_coverage.png`](results/benchmark_risk_coverage.png) · [`results/benchmark_risk_escalation.png`](results/benchmark_risk_escalation.png) · [`results/pareto_front.png`](results/pareto_front.png) · [`results/parser_calibration.png`](results/parser_calibration.png).
+- **نمودارهای بازتولیدشده**: [`results/benchmark_cost_service.png`](results/benchmark_cost_service.png) · [`results/benchmark_risk_coverage.png`](results/benchmark_risk_coverage.png) · [`results/benchmark_risk_escalation.png`](results/benchmark_risk_escalation.png) · [`results/pareto_front.png`](results/pareto_front.png) · [`results/pareto_sensitivity.png`](results/pareto_sensitivity.png) · [`results/parser_calibration.png`](results/parser_calibration.png).
 
 <details>
 <summary><strong>نتایج چندشبکه‌ای و اختلال همزمان (<code>results/benchmark_networks.csv</code>)</strong></summary>
@@ -105,6 +106,7 @@ python -m disruption_lab.cli demo --message-file examples/message_en.txt --netwo
 python -m disruption_lab.cli parser-eval
 python -m disruption_lab.cli calibrate
 python -m disruption_lab.cli benchmark --scenarios 120 --reps 150 --seed 123
+python -m disruption_lab.cli sensitivity --reps 500 --seed 42
 
 # تست‌ها و بررسی سبک کد
 python -m pytest -q
@@ -117,14 +119,14 @@ python -m ruff format --check src tests
 
 <br>
 
-**ورودی (`examples/message_fa.txt`):**
-> مسیر فروشگاه ب به دلیل ترافیک سنگین حدود شش ساعت مسدود است و وضعیت شدید گزارش شده است.
+**ورودی (`examples/message_en.txt`):**
+> The route to store B is blocked for about six hours due to heavy traffic and the disruption is severe.
 
 **خروجی (`examples/expected_demo_output.json`، ۵۰۰ تکرار، بذر ۴۲):**
-- سیگنال: `route_blockage`، فروشگاه `B`، مدت `6.0h`، شدت `0.85`، اطمینان `0.774`.
+- سیگنال: `route_blockage`، فروشگاه `B`، مدت `6.0h`، شدت `0.85`، اطمینان `0.644`.
 - پلن‌های ارزیابی‌شده: `14` (قالب‌های شبکهٔ کامل + `solver_ortools`).
-- جبههٔ پارتو: `reroute_B_V2`.
-- نتیجهٔ گیت: `human_review` با پلن منتخب `reroute_B_V2`.
+- جبههٔ پارتو: `reroute_B_V2`، `backup_B`، `solver_ortools`.
+- نتیجهٔ گیت: `human_review` با پلن منتخب `reroute_B_V2` (هزینهٔ میانگین `634.9`، امتیاز `687.3`، `CVaR95 = 2.08h`، احتمال کمبود `0.444`).
 
 **رابط تعاملی اختیاری:**
 ```bash

@@ -11,6 +11,7 @@ Improvements over v1:
 import csv
 import json
 import time
+from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -32,7 +33,7 @@ from disruption_lab.models import (  # noqa: E402
     ShipmentAssignment,
     Vehicle,
 )
-from disruption_lab.pareto import mark_pareto, selection_score  # noqa: E402
+from disruption_lab.pareto import SelectionWeights, mark_pareto, selection_score  # noqa: E402
 from disruption_lab.parser import parse_message  # noqa: E402
 from disruption_lab.planner import BACKUP_VEHICLE_ID, _paths, generate_plans  # noqa: E402
 from disruption_lab.scenarios import generate_scenarios  # noqa: E402
@@ -248,6 +249,7 @@ def _naive_network_only_plan(network: NetworkState) -> RecoveryPlan | None:
     vehicles = [v for v in network.vehicles if v.capacity_units > 0]
     if not stores or not vehicles:
         return None
+    remaining_cap = {v.id: v.capacity_units for v in vehicles}
     assigns: list[ShipmentAssignment] = []
     for idx, store in enumerate(stores):
         paths = _paths(network, depot.id, store.id)
@@ -255,8 +257,11 @@ def _naive_network_only_plan(network: NetworkState) -> RecoveryPlan | None:
             continue
         direct = [p for p in paths if len(p) == 1]
         chosen = direct[0] if direct else min(paths, key=lambda p: sum(e.cost_per_trip for e in p))
-        eligible = [v for v in vehicles if v.capacity_units >= store.demand_units]
-        veh = eligible[idx % len(eligible)] if eligible else vehicles[idx % len(vehicles)]
+        eligible = [v for v in vehicles if remaining_cap[v.id] >= store.demand_units]
+        if not eligible:
+            eligible = [v for v in vehicles if v.capacity_units >= store.demand_units] or vehicles
+        veh = eligible[idx % len(eligible)]
+        remaining_cap[veh.id] -= store.demand_units
         for leg_i, edge in enumerate(chosen):
             assigns.append(
                 ShipmentAssignment(
@@ -336,14 +341,59 @@ def _render_message(lang, dtype, node, duration, severity) -> str:
 
 
 def _deterministic_cost(plan: RecoveryPlan, network: NetworkState) -> float:
-    total = plan.fixed_cost
+    """Deterministic point-estimate cost (mean travel, wait offset, load, return, delay).
+
+    Evaluates a plan with zero stochastic variance (no random draws, no secondary
+    disruptions, nominal demand) so deterministic_opt_only is a fair baseline
+    that omits uncertainty rather than omitting deadline/wait penalties.
+    """
+    depot_id = network.depot().id
+    split_cost = network.split_handling_cost if plan.split_fraction is not None else 0.0
+    total = plan.fixed_cost + split_cost
+    by_vehicle: dict[str, list[ShipmentAssignment]] = defaultdict(list)
     for a in plan.assignments:
-        edge = network.edge_by_id(a.edge_id)
-        if a.vehicle_id == BACKUP_VEHICLE_ID:
+        by_vehicle[a.vehicle_id].append(a)
+    for vid, assigns in by_vehicle.items():
+        assigns.sort(key=lambda a: (a.priority, a.departure_offset_hours))
+        if vid == BACKUP_VEHICLE_ID:
             hourly = max((v.cost_per_hour for v in network.vehicles), default=0.0)
+            cap = max((v.capacity_units for v in network.vehicles), default=1.0)
+            now = network.current_time_hours + network.backup_callout_delay_hours
+            loc = depot_id
+            busy = network.backup_callout_delay_hours
         else:
-            hourly = network.vehicle_by_id(a.vehicle_id).cost_per_hour
-        total += edge.cost_per_trip + hourly * edge.travel_mean_hours
+            veh = network.vehicle_by_id(vid)
+            hourly = veh.cost_per_hour
+            cap = max(veh.capacity_units, 1e-9)
+            now = max(network.current_time_hours, veh.available_at_hours)
+            loc = veh.home_node_id
+            busy = 0.0
+        for a in assigns:
+            edge = network.edge_by_id(a.edge_id)
+            if loc != a.source_node_id:
+                ret = 1.0
+                for cand in network.edges:
+                    if (cand.source == loc and cand.target == a.source_node_id) or (
+                        cand.source == a.source_node_id and cand.target == loc
+                    ):
+                        ret = cand.travel_mean_hours
+                        break
+                now += ret
+                busy += ret
+                loc = a.source_node_id
+            start_at = network.current_time_hours + a.departure_offset_hours
+            if now < start_at:
+                now = start_at
+            eff_qty = min(a.quantity_units, cap)
+            load_t = 0.25 + 0.5 * (eff_qty / cap)
+            now += load_t + edge.travel_mean_hours
+            busy += load_t + edge.travel_mean_hours
+            total += edge.cost_per_trip
+            loc = a.target_node_id
+            deadline = network.node_by_id(a.target_node_id).deadline_hours
+            if deadline is not None and now > deadline:
+                total += network.delay_penalty_per_unit_hour * eff_qty * (now - deadline)
+        total += hourly * busy
     return total
 
 
@@ -392,11 +442,18 @@ def _evaluate_selected(plan_obj, cache, scenarios, network):
 
 
 def _is_unsafe(ev, budget: RiskBudget | None = None) -> bool:
+    """Operational safety breach (excludes nominal zero-safety-stock shortfall).
+
+    Under nominal dispatch with ``safety_stock_fraction = 0``, baseline random
+    demand noise alone produces ``P(SL < 0.95) ~= 0.40`` even with zero disruption,
+    so including ``max_service_shortfall_prob = 0.05`` in the unsafe indicator marks
+    every plan—including the Oracle—as 100% unsafe. Operational safety instead
+    tracks severe delay tails, CVaR95 exceedance, and mean service below 0.80.
+    """
     b = budget or RiskBudget()
     return bool(
         ev.tail_risk_probability > b.max_tail_risk
         or ev.service_level < b.min_service_level
-        or ev.service_level_shortfall_prob > b.max_service_shortfall_prob
         or ev.cvar95_delay_hours > b.max_cvar95_delay_hours
     )
 
@@ -461,7 +518,15 @@ def _compute_risk_coverage_curve(episode_records: list[dict]) -> list[dict]:
                 risk_budget=budget,
             )
             if gate.outcome.value == "auto_approve":
-                ev = rec["eval_by_id"].get(gate.selected_plan_id)
+                selected_plan = rec["plan_by_id"].get(gate.selected_plan_id)
+                if selected_plan is None:
+                    continue
+                ev = _evaluate_selected(
+                    selected_plan,
+                    rec["eval_cache"],
+                    rec["eval_scenarios"],
+                    rec["network"],
+                )
                 if ev is not None:
                     auto_evs.append(ev)
                     if _is_unsafe(ev, strict_eval_budget):
@@ -694,7 +759,10 @@ def run_benchmark(
                     "parsed": parsed,
                     "plans": plans_parser,
                     "evaluations": evals_parser,
-                    "eval_by_id": eval_by_id,
+                    "plan_by_id": plan_by_id,
+                    "eval_cache": evaluated_cache,
+                    "eval_scenarios": eval_scenarios,
+                    "network": network,
                 }
             )
             if len(sensitivity_data) < 30:
@@ -836,7 +904,23 @@ def _write_report(path: Path, result: dict) -> None:
         f"- Decision replications per plan: {proto['decision_reps']}; "
         f"evaluation replications also {proto['evaluation_reps']} on separate draws.",
         "- `heuristic_only` baseline is parser-independent (static network dispatch).",
-        "- Default risk gate uses chance constraint `P(service_level < 0.95) <= 0.05`.",
+        (
+            "- Default risk gate enforces `P(service_level < 0.95) <= 0.05` before "
+            "auto-approval. Under nominal dispatch (`safety_stock_fraction = 0.0`), "
+            "baseline demand noise alone gives `P(SL < 0.95) ~= 0.40` even with zero "
+            "disruption, so the gate conservatively escalates to `human_review`."
+        ),
+        (
+            "- Operational safety metric (`unsafe auto` / `selective err`) measures "
+            "true severe-risk breaches: `tail_risk > 0.25` OR `service_level < 0.80` "
+            "OR `CVaR95_delay > 5.0h` (evaluated on held-out evaluation draws for the "
+            "risk-coverage curve)."
+        ),
+        (
+            "- `deterministic_opt_only` uses full deterministic point-estimate cost "
+            "(mean travel, loading, return legs, departure wait offset, split cost, "
+            "and deadline delay) with zero stochastic variance."
+        ),
         f"- Human-review assumption: {proto['human_review_assumption']}",
         "",
         "## Headline results by arm",
@@ -944,7 +1028,7 @@ def _write_charts(
         width,
         label="escalation",
     )
-    ax.set_title("Unsafe auto-execution vs escalation by arm")
+    ax.set_title("Operational unsafe auto-execution vs escalation by arm")
     ax.set_xticks(x, arms, rotation=35, ha="right", fontsize=8)
     ax.set_ylim(0, 1.05)
     ax.legend()
@@ -961,8 +1045,8 @@ def _write_charts(
         ax.plot(auto_rates, sel_err, "o-", label="selective error (unsafe / auto)")
         ax.plot(auto_rates, glob_err, "s--", label="global unsafe auto rate")
         ax.set_xlabel("Automation rate (coverage)")
-        ax.set_ylabel("Error / unsafe auto rate")
-        ax.set_title("Selective prediction: automation vs. error rate")
+        ax.set_ylabel("Operational unsafe rate")
+        ax.set_title("Selective prediction: automation vs. operational unsafe rate")
         ax.set_xlim(-0.02, 1.02)
         ax.set_ylim(-0.02, 1.02)
         ax.grid(True, alpha=0.3)
@@ -1010,3 +1094,179 @@ def _write_charts(
     fig.tight_layout()
     fig.savefig(out_dir / "parser_calibration.png", dpi=130)
     plt.close(fig)
+
+
+def run_pareto_sensitivity(
+    message_file: str | Path | None = None,
+    network_file: str | Path | None = None,
+    reps: int = 500,
+    seed: int = 42,
+    out_dir: str | Path = "results",
+) -> dict:
+    """Generate Pareto front and weight-sensitivity artifacts matching the canonical demo."""
+    msg_path = Path(message_file) if message_file else (_REPO_ROOT / "examples" / "message_en.txt")
+    net_path = Path(network_file) if network_file else _DEFAULT_NETWORK
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    message = msg_path.read_text(encoding="utf-8").strip()
+    network = NetworkState.model_validate(json.loads(net_path.read_text(encoding="utf-8")))
+    signal = parse_message(message)
+    plans = generate_plans(signal, network)
+    scenarios = generate_scenarios(signal, network, reps=reps, seed=seed)
+    evaluations = mark_pareto(evaluate_plans(plans, scenarios, network))
+    gate = evaluate_gate(signal, plans, evaluations)
+
+    w_cvar_grid = [0, 10, 25, 50, 100, 200]
+    w_tail_grid = [0, 50, 100, 200, 400, 800]
+    rows: list[dict] = []
+    for w_tail in w_tail_grid:
+        for w_cvar in w_cvar_grid:
+            w = SelectionWeights(w_cvar=float(w_cvar), w_tail=float(w_tail))
+            best = min(evaluations, key=lambda ev: selection_score(ev, w))
+            rows.append(
+                {
+                    "w_cvar": w_cvar,
+                    "w_tail": w_tail,
+                    "selected_plan": best.plan_id,
+                    "score": round(selection_score(best, w), 2),
+                    "mean_cost": round(best.mean_cost, 2),
+                    "cvar95_delay_hours": round(best.cvar95_delay_hours, 3),
+                    "tail_risk_probability": round(best.tail_risk_probability, 4),
+                    "service_level": round(best.service_level, 4),
+                    "is_default_weights": (w_cvar == 25 and w_tail == 200),
+                }
+            )
+
+    pd.DataFrame(rows).to_csv(out_dir / "pareto_sensitivity.csv", index=False)
+
+    distinct_winners = list(dict.fromkeys(r["selected_plan"] for r in rows))
+    pareto_ids = [e.plan_id for e in evaluations if e.pareto_optimal]
+    default_row = next(r for r in rows if r["is_default_weights"])
+    md_lines = [
+        "# Selection Score Weight Sensitivity Analysis",
+        "",
+        (
+            "`selection_score = mean_cost + w_cvar * cvar95_delay_hours "
+            "+ w_tail * tail_risk_probability`"
+        ),
+        "",
+        f"Canonical demo setup: `{msg_path.name}` on `{net_path.name}` "
+        f"(`reps={reps}`, `seed={seed}`).",
+        "",
+        "Default repository weights are **`w_cvar = 25`**, **`w_tail = 200`**. Note that this is "
+        "a **linear scalarization** applied only *after* hard risk-budget constraints (and not a "
+        "replacement for exploring the full non-convex Pareto front).",
+        "",
+        f"- Evaluated plans: {len(evaluations)} (Pareto-optimal candidates: {len(pareto_ids)})",
+        f"- Pareto-optimal plan IDs: **{', '.join(pareto_ids)}**",
+        f"- Gate outcome: `{gate.outcome.value}`, selected plan: **`{gate.selected_plan_id}`**",
+        f"- Default weights winner: **`{default_row['selected_plan']}`** "
+        f"(score {default_row['score']:.2f}, mean cost {default_row['mean_cost']:.2f}, "
+        f"CVaR95 {default_row['cvar95_delay_hours']:.2f}h)",
+        f"- Distinct winning plans across grid: **{', '.join(distinct_winners)}**",
+        "",
+        "| w_cvar | w_tail | selected_plan | score | mean_cost | cvar95_h | tail_risk | service |",
+        "|---:|---:|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in rows:
+        if r["w_cvar"] in {0, 25, 100, 200} and r["w_tail"] in {0, 200, 800}:
+            tag = " (default)" if r["is_default_weights"] else ""
+            md_lines.append(
+                f"| {r['w_cvar']} | {r['w_tail']} | `{r['selected_plan']}`{tag} | "
+                f"{r['score']:.1f} | {r['mean_cost']:.1f} | {r['cvar95_delay_hours']:.2f} | "
+                f"{r['tail_risk_probability']:.3f} | {r['service_level']:.3f} |"
+            )
+    (out_dir / "pareto_sensitivity.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+
+    # Pareto front chart (PNG + SVG)
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    dom = [e for e in evaluations if not e.pareto_optimal]
+    front = sorted([e for e in evaluations if e.pareto_optimal], key=lambda e: e.mean_cost)
+    if dom:
+        ax.scatter(
+            [e.mean_cost for e in dom],
+            [e.cvar95_delay_hours for e in dom],
+            c="#94a3b8",
+            s=45,
+            label="Dominated plans",
+            zorder=2,
+        )
+    if front:
+        ax.scatter(
+            [e.mean_cost for e in front],
+            [e.cvar95_delay_hours for e in front],
+            c="#0d9488",
+            s=95,
+            marker="*",
+            label="Pareto-optimal plans",
+            zorder=4,
+        )
+    for e in evaluations:
+        if e.pareto_optimal or e.plan_id in {
+            "reroute_B_V1",
+            "solver_ortools",
+            "backup_B",
+            "wait_B_V2",
+        }:
+            ax.annotate(
+                e.plan_id,
+                (e.mean_cost, e.cvar95_delay_hours),
+                textcoords="offset points",
+                xytext=(6, 4),
+                fontsize=7.5,
+            )
+    ax.set_xlabel("Mean total cost")
+    ax.set_ylabel("CVaR95 delay (hours)")
+    ax.set_title(f"Pareto front: cost vs. tail delay (demo: reps={reps}, seed={seed})")
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out_dir / "pareto_front.png", dpi=140)
+    fig.savefig(out_dir / "pareto_front.svg")
+    plt.close(fig)
+
+    # Sensitivity heatmap (score by w_cvar x w_tail, annotated with winning plan)
+    score_mat = np.zeros((len(w_tail_grid), len(w_cvar_grid)), dtype=float)
+    plan_mat = [["" for _ in w_cvar_grid] for _ in w_tail_grid]
+    for r in rows:
+        i = w_tail_grid.index(r["w_tail"])
+        j = w_cvar_grid.index(r["w_cvar"])
+        score_mat[i, j] = r["score"]
+        plan_mat[i][j] = r["selected_plan"]
+
+    fig, ax = plt.subplots(figsize=(9.5, 4.8))
+    im = ax.imshow(score_mat, aspect="auto", cmap="YlGnBu")
+    ax.set_xticks(range(len(w_cvar_grid)), [str(v) for v in w_cvar_grid])
+    ax.set_yticks(range(len(w_tail_grid)), [str(v) for v in w_tail_grid])
+    ax.set_xlabel("w_cvar (penalty per hour of CVaR95 delay)")
+    ax.set_ylabel("w_tail (penalty on P(delay > 5h))")
+    ax.set_title(f"Weight sensitivity of selected plan (demo: reps={reps}, seed={seed})")
+    for i in range(len(w_tail_grid)):
+        for j in range(len(w_cvar_grid)):
+            star = "*" if (w_cvar_grid[j] == 25 and w_tail_grid[i] == 200) else ""
+            ax.text(
+                j,
+                i,
+                f"{plan_mat[i][j]}{star}\n{score_mat[i, j]:.1f}",
+                ha="center",
+                va="center",
+                fontsize=7.2,
+                color="black",
+            )
+    fig.colorbar(im, ax=ax, label="Selection score")
+    fig.tight_layout()
+    fig.savefig(out_dir / "pareto_sensitivity.png", dpi=140)
+    plt.close(fig)
+
+    return {
+        "demo_message": str(msg_path.name),
+        "network": str(net_path.name),
+        "reps": reps,
+        "seed": seed,
+        "gate_outcome": gate.outcome.value,
+        "selected_plan_id": gate.selected_plan_id,
+        "pareto_plan_ids": pareto_ids,
+        "default_weights_winner": default_row,
+        "distinct_winners": distinct_winners,
+    }
