@@ -101,7 +101,10 @@ def generate_scenarios(
             elif is_unknown:
                 # Unknown disruptions elevate travel variance conservatively.
                 boost = 0.25 * max(0.3, eff_severity)
-            travel[edge.id] = float(max(0.5, 1.0 + 0.15 * shared + 0.10 * z + boost))
+            _sd_coeff = 0.10
+            if edge.travel_mean_hours > 0:
+                _sd_coeff = min(0.60, max(0.05, edge.travel_sd_hours / edge.travel_mean_hours))
+            travel[edge.id] = float(max(0.5, 1.0 + 0.15 * shared + _sd_coeff * z + boost))
 
         demand: dict[str, float] = {}
         for node_id in store_ids:
@@ -134,6 +137,13 @@ def generate_scenarios(
         else:
             backup_delay = 0.0
 
+        resolved_vehicle_id = signal.affected_vehicle_id
+        if dtype is DisruptionType.VEHICLE_BREAKDOWN:
+            _known = {v.id for v in network.vehicles}
+            if resolved_vehicle_id not in _known:
+                _vids = [v.id for v in network.vehicles]
+                resolved_vehicle_id = str(rng.choice(_vids)) if _vids else None
+
         draws.append(
             ScenarioDraw(
                 rep_index=rep,
@@ -147,7 +157,7 @@ def generate_scenarios(
                 secondary_disruption=secondary,
                 affected_node_id=signal.affected_node_id,
                 affected_edge_id=signal.affected_edge_id,
-                affected_vehicle_id=signal.affected_vehicle_id,
+                affected_vehicle_id=resolved_vehicle_id,
                 backup_available=backup_available,
                 backup_delay_hours=backup_delay,
                 extra_blockage_edges=extra_blockage_edges,

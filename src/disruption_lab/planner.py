@@ -7,6 +7,7 @@ path cost plus soft deadline tardiness under travel-time uncertainty.
 """
 
 from collections import defaultdict
+from statistics import NormalDist
 
 from disruption_lab.models import (
     Edge,
@@ -66,11 +67,20 @@ def _sources_with_inventory(network: NetworkState) -> list[Node]:
     return [n for n in network.nodes if n.inventory_units > 0]
 
 
-def _effective_demand(node: Node, network: NetworkState) -> float:
-    """Apply optional safety-stock buffer to store demand."""
-    if node.kind == "store" and network.safety_stock_fraction > 0:
+def _effective_demand(node: Node, network: NetworkState, epsilon: float = 0.10) -> float:
+    """Planned quantity per store.
+
+    Explicit ``safety_stock_fraction`` wins. Otherwise derive the safety
+    factor from the policy chance-constraint level epsilon and the scenario
+    demand noise (sd ~= 0.15), so P(scenario demand > planned) ~= epsilon
+    by construction. This replaces loosening the gate threshold after the
+    fact (the v2 0.50 default)."""
+    if node.kind != "store":
+        return node.demand_units
+    if network.safety_stock_fraction > 0:
         return node.demand_units * (1.0 + network.safety_stock_fraction)
-    return node.demand_units
+    z = NormalDist().inv_cdf(1.0 - min(max(epsilon, 1e-6), 0.5))
+    return node.demand_units * max(1.0, 1.0 + 0.15 * z)
 
 
 def _check_plan(
@@ -94,6 +104,10 @@ def _check_plan(
             reasons.append(f"edge {a.edge_id} does not match assignment endpoints")
         if edge.blocked and not allow_blocked_edge:
             reasons.append(f"edge {a.edge_id} is blocked")
+        if a.quantity_units > edge.capacity_units + 1e-9:
+            reasons.append(
+                f"edge {a.edge_id} capacity {edge.capacity_units} below quantity {a.quantity_units}"
+            )
         if a.vehicle_id != BACKUP_VEHICLE_ID:
             try:
                 veh = network.vehicle_by_id(a.vehicle_id)
@@ -167,9 +181,9 @@ def _est_assignment_score(
     deadline = network.node_by_id(store_id).deadline_hours
     tardiness = max(0.0, est_arrival - deadline) if deadline is not None else 0.0
     tardiness_penalty = network.delay_penalty_per_unit_hour * demand * tardiness
-    # Include a small return-leg opportunity cost so solvers respect fleet turnover.
-    return_cost = 0.5 * vehicle.cost_per_hour * sum(e.travel_mean_hours for e in path)
-    return base_cost + tardiness_penalty + return_cost
+    # One objective shared by every backend: base path cost + first-trip
+    # tardiness (CP-SAT adds cumulative sequencing tardiness instead).
+    return base_cost + tardiness_penalty
 
 
 def _solve_greedy(
@@ -180,7 +194,9 @@ def _solve_greedy(
     vehicles: list,
     feasible: dict[tuple[str, str], bool],
 ) -> dict[str, str] | None:
-    remaining = {v.id: v.capacity_units for v in vehicles}
+    # Per-trip capacity semantics (same as checker/simulator): a vehicle may
+    # run several trips sequentially, so feasibility is per store
+    # (demand <= vehicle capacity), not a cumulative one-shot limit.
     assignment: dict[str, str] = {}
     # Earliest-deadline-first order for time-window awareness.
     ordered_stores = sorted(
@@ -193,9 +209,7 @@ def _solve_greedy(
         ),
     )
     for store in ordered_stores:
-        candidates = [
-            v for v in vehicles if feasible[v.id, store] and remaining[v.id] >= demands[store]
-        ]
+        candidates = [v for v in vehicles if feasible[v.id, store]]
         if not candidates:
             return None
         path = path_by_store[store]
@@ -204,7 +218,6 @@ def _solve_greedy(
             key=lambda v: _est_assignment_score(network, path, v, store, demands[store]),
         )
         assignment[store] = best.id
-        remaining[best.id] -= demands[store]
     return assignment
 
 
@@ -274,10 +287,9 @@ def _solve_ortools(network, demands, path_by_store, vehicles, feasible):
         if demands[s] > 0:
             model.Add(sum(x[v.id, s] for v in vehicles if (v.id, s) in x) == 1)
     for v in vehicles:
-        model.Add(
-            sum(x[v.id, s] * int(round(demands[s] * scale)) for s in demands if (v.id, s) in x)
-            <= int(round(v.capacity_units * scale))
-        )
+        # Per-trip capacity semantics: x only exists when demand <= vehicle
+        # capacity for that single trip; vehicles run sequential trips and
+        # cumulative time (incl. return legs) is modelled below.
         # Cumulative time-window estimate accounting for return legs.
         ordered_s = sorted(
             [s for s in demands if demands[s] > 0 and (v.id, s) in x],
@@ -346,11 +358,8 @@ def _solve_pulp(network, demands, path_by_store, vehicles, feasible):
     for s in demands:
         if demands[s] > 0:
             prob += pulp.lpSum(x[v.id, s] for v in vehicles if (v.id, s) in x) == 1
-    for v in vehicles:
-        prob += (
-            pulp.lpSum(x[v.id, s] * demands[s] for s in demands if (v.id, s) in x)
-            <= v.capacity_units
-        )
+    # Per-trip capacity semantics: x exists only when demand <= vehicle
+    # capacity for that trip (vehicles run sequential trips, as in the sim).
     prob += pulp.lpSum(
         x[v.id, s] * _est_assignment_score(network, path_by_store[s], v, s, demands[s])
         for v in vehicles
@@ -405,6 +414,7 @@ def _baseline_assignments_for_unaffected(
     path_assignments_fn,
     diagnostics: list[str] | None = None,
     blocked_edge_ids: set[str] | None = None,
+    shortfall_epsilon: float = 0.10,
 ) -> list[ShipmentAssignment]:
     """Build baseline delivery assignments for stores not targeted by the disruption."""
     if not unaffected_stores or not vehicles:
@@ -413,7 +423,7 @@ def _baseline_assignments_for_unaffected(
     out: list[ShipmentAssignment] = []
     veh_load: dict[str, float] = {v.id: 0.0 for v in vehicles}
     for idx, store in enumerate(unaffected_stores):
-        eff_dem = _effective_demand(store, network)
+        eff_dem = _effective_demand(store, network, shortfall_epsilon)
         options = _paths(network, source_id, store.id)
         if not options:
             continue
@@ -442,6 +452,7 @@ def generate_plans(
     network: NetworkState,
     max_plans: int = 24,
     diagnostics: list[str] | None = None,
+    shortfall_epsilon: float = 0.10,
 ) -> list[RecoveryPlan]:
     """Generate parameterized feasible recovery plans.
 
@@ -478,7 +489,7 @@ def generate_plans(
         blocked_edges.add(signal.affected_edge_id)
 
     unaffected_stores = [n for n in stores if n.id != target.id]
-    demand = _effective_demand(target, network)
+    demand = _effective_demand(target, network, shortfall_epsilon)
     node_tag = target.id
     direct = _direct_edge(network, source.id, target.id)
     alt_paths = [
@@ -516,6 +527,7 @@ def generate_plans(
         path_assignments,
         diagnostics,
         blocked_edge_ids=blocked_edges,
+        shortfall_epsilon=shortfall_epsilon,
     )
 
     template_cap = max(0, max_plans - 1) if max_plans > 0 else 0
@@ -657,7 +669,7 @@ def generate_plans(
                 )
             )
 
-    demands = {n.id: _effective_demand(n, network) for n in stores}
+    demands = {n.id: _effective_demand(n, network, shortfall_epsilon) for n in stores}
     path_by_store: dict[str, list[Edge]] = {}
     for store in stores:
         options = _paths(network, source.id, store.id)

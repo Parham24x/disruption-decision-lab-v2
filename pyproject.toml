@@ -20,7 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.4"]
-solver = ["ortools>=9.8", "pulp>=2.8"]
+solver = ["ortools>=9.8", "pulp>=2.8,<3"]
 ui = ["streamlit>=1.35"]
 
 [tool.setuptools.packages.find]

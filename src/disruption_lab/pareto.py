@@ -9,7 +9,9 @@ from disruption_lab.models import NetworkState, PlanEvaluation
 class SelectionWeights:
     """Configurable linear scalarization weights for post-constraint ranking.
 
-    Reference defaults (w_cvar=25.0, w_tail=200.0) correspond to:
+    Reference defaults (w_cvar=25.0, w_tail=200.0) correspond to the
+    stated stakeholder preferences below (the 0.3125 risk-aversion factor in
+    derive_selection_weights is a recorded policy choice, not fitted data):
     - ``w_cvar``: marginal cost per hour of tail delay (CVaR95), representing
       a conservative service-recovery shadow price (~12.5x a single-unit delay
       penalty of 2.0/unit·h, or ~0.31x of average-store delay penalty of 80/h).

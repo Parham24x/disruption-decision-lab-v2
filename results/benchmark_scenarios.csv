@@ -1,44 +1,44 @@
 episode,master_seed,language,true_type,true_node,true_duration_hours,true_severity,message,parsed_top_type,parsed_confidence
 0,123,fa,vehicle_breakdown,A,4.653,0.872,خودرو در مسیر فروشگاه الف خراب شده است و حدود 5 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
-1,123,en,supplier_delay,B,9.928,0.527,The supplier shipment to store B is delayed by about 10 hours and severity is high.,unknown,0.5
+1,123,en,supplier_delay,B,9.928,0.527,The supplier shipment to store B is delayed by about 10 hours and severity is high.,supplier_delay,0.6146
 2,123,fa,vehicle_breakdown,C,3.906,0.545,خودرو در مسیر فروشگاه ج خراب شده است و حدود 4 ساعت متوقف است و وضعیت زیاد است.,vehicle_breakdown,0.6442
-3,123,en,supplier_delay,A,4.545,0.375,The supplier shipment to store A is delayed by about 5 hours and severity is moderate.,unknown,0.5
+3,123,en,supplier_delay,A,4.545,0.375,The supplier shipment to store A is delayed by about 5 hours and severity is moderate.,supplier_delay,0.6146
 4,123,fa,vehicle_breakdown,B,3.905,0.922,خودرو در مسیر فروشگاه ب خراب شده است و حدود 4 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
-5,123,en,supplier_delay,C,13.702,0.395,The supplier shipment to store C is delayed by about 14 hours and severity is moderate.,unknown,0.5
-6,123,fa,supplier_delay,A,14.126,0.401,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت متوسط است.,unknown,0.5
-7,123,en,supplier_delay,B,13.304,0.784,The supplier shipment to store B is delayed by about 13 hours and severity is severe.,unknown,0.5
-8,123,fa,supplier_delay,C,12.096,0.424,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 12 ساعت عقب افتاده و وضعیت متوسط است.,unknown,0.5
+5,123,en,supplier_delay,C,13.702,0.395,The supplier shipment to store C is delayed by about 14 hours and severity is moderate.,supplier_delay,0.6146
+6,123,fa,supplier_delay,A,14.126,0.401,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت متوسط است.,supplier_delay,0.5978
+7,123,en,supplier_delay,B,13.304,0.784,The supplier shipment to store B is delayed by about 13 hours and severity is severe.,supplier_delay,0.6146
+8,123,fa,supplier_delay,C,12.096,0.424,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 12 ساعت عقب افتاده و وضعیت متوسط است.,supplier_delay,0.5978
 9,123,en,vehicle_breakdown,A,5.791,0.938,The vehicle on the way to store A broke down for about 6 hours and severity is severe.,vehicle_breakdown,0.6442
-10,123,fa,supplier_delay,B,9.251,0.494,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت متوسط است.,unknown,0.5
-11,123,en,supplier_delay,C,13.998,0.724,The supplier shipment to store C is delayed by about 14 hours and severity is high.,unknown,0.5
+10,123,fa,supplier_delay,B,9.251,0.494,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت متوسط است.,supplier_delay,0.5978
+11,123,en,supplier_delay,C,13.998,0.724,The supplier shipment to store C is delayed by about 14 hours and severity is high.,supplier_delay,0.6146
 12,123,fa,vehicle_breakdown,A,7.415,0.567,خودرو در مسیر فروشگاه الف خراب شده است و حدود 7 ساعت متوقف است و وضعیت زیاد است.,vehicle_breakdown,0.6442
-13,123,en,demand_surge,B,4.864,0.908,"Demand at store B has surged, conditions are severe, and this lasts about 5 hours.",unknown,0.5
+13,123,en,demand_surge,B,4.864,0.908,"Demand at store B has surged, conditions are severe, and this lasts about 5 hours.",demand_surge,0.6574
 14,123,fa,route_blockage,C,6.917,0.92,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 7 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 15,123,en,route_blockage,A,6.968,0.603,The route to store A is blocked for about 7 hours due to heavy traffic and the disruption is high.,route_blockage,0.7431
-16,123,fa,supplier_delay,B,6.291,0.87,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 6 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
+16,123,fa,supplier_delay,B,6.291,0.87,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 6 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
 17,123,en,none,C,0.0,0.0,There is no problem on the route to store C and everything is normal.,none,0.7744
 18,123,fa,none,A,0.0,0.0,در مسیر فروشگاه الف هیچ مشکلی نیست و همه چیز عادی است.,none,0.7744
 19,123,en,vehicle_breakdown,B,6.316,0.645,The vehicle on the way to store B broke down for about 6 hours and severity is high.,vehicle_breakdown,0.6442
-20,123,fa,supplier_delay,C,11.457,0.948,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 11 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
-21,123,en,supplier_delay,A,9.533,0.861,The supplier shipment to store A is delayed by about 10 hours and severity is severe.,unknown,0.5
+20,123,fa,supplier_delay,C,11.457,0.948,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 11 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
+21,123,en,supplier_delay,A,9.533,0.861,The supplier shipment to store A is delayed by about 10 hours and severity is severe.,supplier_delay,0.6146
 22,123,fa,vehicle_breakdown,B,6.316,0.73,خودرو در مسیر فروشگاه ب خراب شده است و حدود 6 ساعت متوقف است و وضعیت زیاد است.,vehicle_breakdown,0.6442
-23,123,en,supplier_delay,C,9.432,0.689,The supplier shipment to store C is delayed by about 9 hours and severity is high.,unknown,0.5
+23,123,en,supplier_delay,C,9.432,0.689,The supplier shipment to store C is delayed by about 9 hours and severity is high.,supplier_delay,0.6146
 24,123,fa,vehicle_breakdown,A,4.677,0.708,خودرو در مسیر فروشگاه الف خراب شده است و حدود 5 ساعت متوقف است و وضعیت زیاد است.,vehicle_breakdown,0.6442
 25,123,en,none,B,0.0,0.0,There is no problem on the route to store B and everything is normal.,none,0.7744
 26,123,fa,route_blockage,C,8.784,0.611,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 9 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
-27,123,en,demand_surge,A,1.696,0.867,"Demand at store A has surged, conditions are severe, and this lasts about 2 hours.",unknown,0.5
-28,123,fa,demand_surge,B,2.925,0.32,تقاضا در فروشگاه ب افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,unknown,0.5
+27,123,en,demand_surge,A,1.696,0.867,"Demand at store A has surged, conditions are severe, and this lasts about 2 hours.",demand_surge,0.6574
+28,123,fa,demand_surge,B,2.925,0.32,تقاضا در فروشگاه ب افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,demand_surge,0.4393
 29,123,en,vehicle_breakdown,C,6.484,0.935,The vehicle on the way to store C broke down for about 6 hours and severity is severe.,vehicle_breakdown,0.6442
 30,123,fa,route_blockage,A,8.129,0.839,مسیر فروشگاه الف به دلیل ترافیک سنگین حدود 8 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
-31,123,en,supplier_delay,B,8.521,0.551,The supplier shipment to store B is delayed by about 9 hours and severity is high.,unknown,0.5
-32,123,fa,supplier_delay,C,7.009,0.523,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 7 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
+31,123,en,supplier_delay,B,8.521,0.551,The supplier shipment to store B is delayed by about 9 hours and severity is high.,supplier_delay,0.6146
+32,123,fa,supplier_delay,C,7.009,0.523,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 7 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
 33,123,en,route_blockage,A,4.786,0.365,The route to store A is blocked for about 5 hours due to heavy traffic and the disruption is moderate.,route_blockage,0.7431
-34,123,fa,demand_surge,B,5.699,0.865,تقاضا در فروشگاه ب افزایش یافته و وضعیت شدید است و حدود 6 ساعت ادامه دارد.,unknown,0.5
+34,123,fa,demand_surge,B,5.699,0.865,تقاضا در فروشگاه ب افزایش یافته و وضعیت شدید است و حدود 6 ساعت ادامه دارد.,demand_surge,0.4393
 35,123,en,route_blockage,C,7.889,0.938,The route to store C is blocked for about 8 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
 36,123,fa,vehicle_breakdown,A,5.451,0.771,خودرو در مسیر فروشگاه الف خراب شده است و حدود 5 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
 37,123,en,vehicle_breakdown,B,6.914,0.829,The vehicle on the way to store B broke down for about 7 hours and severity is severe.,vehicle_breakdown,0.6442
 38,123,fa,route_blockage,C,8.085,0.68,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 8 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
-39,123,en,supplier_delay,A,12.385,0.579,The supplier shipment to store A is delayed by about 12 hours and severity is high.,unknown,0.5
+39,123,en,supplier_delay,A,12.385,0.579,The supplier shipment to store A is delayed by about 12 hours and severity is high.,supplier_delay,0.6146
 40,124,fa,none,A,0.0,0.0,در مسیر فروشگاه الف هیچ مشکلی نیست و همه چیز عادی است.,none,0.7744
 41,124,en,route_blockage,B,6.165,0.752,The route to store B is blocked for about 6 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
 42,124,fa,none,C,0.0,0.0,در مسیر فروشگاه ج هیچ مشکلی نیست و همه چیز عادی است.,none,0.7744
@@ -46,76 +46,76 @@ episode,master_seed,language,true_type,true_node,true_duration_hours,true_severi
 44,124,fa,route_blockage,B,8.783,0.575,مسیر فروشگاه ب به دلیل ترافیک سنگین حدود 9 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
 45,124,en,route_blockage,C,9.984,0.674,The route to store C is blocked for about 10 hours due to heavy traffic and the disruption is high.,route_blockage,0.7431
 46,124,fa,route_blockage,A,2.143,0.329,مسیر فروشگاه الف به دلیل ترافیک سنگین حدود 2 ساعت مسدود است و وضعیت متوسط گزارش شده است.,route_blockage,0.7744
-47,124,en,supplier_delay,B,15.272,0.476,The supplier shipment to store B is delayed by about 15 hours and severity is moderate.,unknown,0.5
+47,124,en,supplier_delay,B,15.272,0.476,The supplier shipment to store B is delayed by about 15 hours and severity is moderate.,supplier_delay,0.6146
 48,124,fa,route_blockage,C,3.242,0.347,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 3 ساعت مسدود است و وضعیت متوسط گزارش شده است.,route_blockage,0.7744
-49,124,en,supplier_delay,A,12.954,0.875,The supplier shipment to store A is delayed by about 13 hours and severity is severe.,unknown,0.5
-50,124,fa,demand_surge,B,3.026,0.327,تقاضا در فروشگاه ب افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,unknown,0.5
+49,124,en,supplier_delay,A,12.954,0.875,The supplier shipment to store A is delayed by about 13 hours and severity is severe.,supplier_delay,0.6146
+50,124,fa,demand_surge,B,3.026,0.327,تقاضا در فروشگاه ب افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,demand_surge,0.4393
 51,124,en,route_blockage,C,4.408,0.33,The route to store C is blocked for about 4 hours due to heavy traffic and the disruption is moderate.,route_blockage,0.7431
-52,124,fa,supplier_delay,A,8.804,0.901,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
-53,124,en,demand_surge,B,1.188,0.859,"Demand at store B has surged, conditions are severe, and this lasts about 1 hours.",unknown,0.5
+52,124,fa,supplier_delay,A,8.804,0.901,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
+53,124,en,demand_surge,B,1.188,0.859,"Demand at store B has surged, conditions are severe, and this lasts about 1 hours.",demand_surge,0.6574
 54,124,fa,route_blockage,C,6.331,0.905,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 6 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 55,124,en,vehicle_breakdown,A,6.505,0.868,The vehicle on the way to store A broke down for about 7 hours and severity is severe.,vehicle_breakdown,0.6442
 56,124,fa,route_blockage,B,3.96,0.946,مسیر فروشگاه ب به دلیل ترافیک سنگین حدود 4 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 57,124,en,route_blockage,C,8.877,0.846,The route to store C is blocked for about 9 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
-58,124,fa,supplier_delay,A,14.384,0.86,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
+58,124,fa,supplier_delay,A,14.384,0.86,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
 59,124,en,vehicle_breakdown,B,4.901,0.782,The vehicle on the way to store B broke down for about 5 hours and severity is severe.,vehicle_breakdown,0.6442
-60,124,fa,supplier_delay,C,15.273,0.634,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 15 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
+60,124,fa,supplier_delay,C,15.273,0.634,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 15 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
 61,124,en,vehicle_breakdown,A,3.286,0.555,The vehicle on the way to store A broke down for about 3 hours and severity is high.,vehicle_breakdown,0.6442
 62,124,fa,none,B,0.0,0.0,در مسیر فروشگاه ب هیچ مشکلی نیست و همه چیز عادی است.,none,0.7744
 63,124,en,vehicle_breakdown,C,2.937,0.581,The vehicle on the way to store C broke down for about 3 hours and severity is high.,vehicle_breakdown,0.6442
 64,124,fa,vehicle_breakdown,A,3.694,0.482,خودرو در مسیر فروشگاه الف خراب شده است و حدود 4 ساعت متوقف است و وضعیت متوسط است.,vehicle_breakdown,0.6442
-65,124,en,demand_surge,B,4.082,0.703,"Demand at store B has surged, conditions are high, and this lasts about 4 hours.",unknown,0.5
+65,124,en,demand_surge,B,4.082,0.703,"Demand at store B has surged, conditions are high, and this lasts about 4 hours.",demand_surge,0.6574
 66,124,fa,route_blockage,C,9.726,0.826,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 10 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 67,124,en,route_blockage,A,3.738,0.766,The route to store A is blocked for about 4 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
 68,124,fa,route_blockage,B,9.3,0.416,مسیر فروشگاه ب به دلیل ترافیک سنگین حدود 9 ساعت مسدود است و وضعیت متوسط گزارش شده است.,route_blockage,0.7744
-69,124,en,demand_surge,C,2.171,0.464,"Demand at store C has surged, conditions are moderate, and this lasts about 2 hours.",unknown,0.5
-70,124,fa,demand_surge,A,5.603,0.649,تقاضا در فروشگاه الف افزایش یافته و وضعیت زیاد است و حدود 6 ساعت ادامه دارد.,unknown,0.5
+69,124,en,demand_surge,C,2.171,0.464,"Demand at store C has surged, conditions are moderate, and this lasts about 2 hours.",demand_surge,0.6574
+70,124,fa,demand_surge,A,5.603,0.649,تقاضا در فروشگاه الف افزایش یافته و وضعیت زیاد است و حدود 6 ساعت ادامه دارد.,demand_surge,0.4393
 71,124,en,route_blockage,B,3.502,0.604,The route to store B is blocked for about 4 hours due to heavy traffic and the disruption is high.,route_blockage,0.7431
 72,124,fa,vehicle_breakdown,C,6.936,0.319,خودرو در مسیر فروشگاه ج خراب شده است و حدود 7 ساعت متوقف است و وضعیت متوسط است.,vehicle_breakdown,0.6442
-73,124,en,supplier_delay,A,13.242,0.354,The supplier shipment to store A is delayed by about 13 hours and severity is moderate.,unknown,0.5
+73,124,en,supplier_delay,A,13.242,0.354,The supplier shipment to store A is delayed by about 13 hours and severity is moderate.,supplier_delay,0.6146
 74,124,fa,none,B,0.0,0.0,در مسیر فروشگاه ب هیچ مشکلی نیست و همه چیز عادی است.,none,0.7744
-75,124,en,supplier_delay,C,5.05,0.621,The supplier shipment to store C is delayed by about 5 hours and severity is high.,unknown,0.5
+75,124,en,supplier_delay,C,5.05,0.621,The supplier shipment to store C is delayed by about 5 hours and severity is high.,supplier_delay,0.6146
 76,124,fa,route_blockage,A,2.154,0.414,مسیر فروشگاه الف به دلیل ترافیک سنگین حدود 2 ساعت مسدود است و وضعیت متوسط گزارش شده است.,route_blockage,0.7744
-77,124,en,supplier_delay,B,14.124,0.683,The supplier shipment to store B is delayed by about 14 hours and severity is high.,unknown,0.5
+77,124,en,supplier_delay,B,14.124,0.683,The supplier shipment to store B is delayed by about 14 hours and severity is high.,supplier_delay,0.6146
 78,124,fa,route_blockage,C,4.233,0.91,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 4 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 79,124,en,vehicle_breakdown,A,6.249,0.849,The vehicle on the way to store A broke down for about 6 hours and severity is severe.,vehicle_breakdown,0.6442
 80,125,fa,vehicle_breakdown,A,4.024,0.926,خودرو در مسیر فروشگاه الف خراب شده است و حدود 4 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
-81,125,en,demand_surge,B,5.893,0.611,"Demand at store B has surged, conditions are high, and this lasts about 6 hours.",unknown,0.5
+81,125,en,demand_surge,B,5.893,0.611,"Demand at store B has surged, conditions are high, and this lasts about 6 hours.",demand_surge,0.6574
 82,125,fa,route_blockage,C,9.87,0.602,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 10 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
 83,125,en,none,A,0.0,0.0,There is no problem on the route to store A and everything is normal.,none,0.7744
-84,125,fa,demand_surge,B,4.718,0.931,تقاضا در فروشگاه ب افزایش یافته و وضعیت شدید است و حدود 5 ساعت ادامه دارد.,unknown,0.5
+84,125,fa,demand_surge,B,4.718,0.931,تقاضا در فروشگاه ب افزایش یافته و وضعیت شدید است و حدود 5 ساعت ادامه دارد.,demand_surge,0.4393
 85,125,en,vehicle_breakdown,C,6.932,0.873,The vehicle on the way to store C broke down for about 7 hours and severity is severe.,vehicle_breakdown,0.6442
-86,125,fa,supplier_delay,A,8.646,0.698,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
+86,125,fa,supplier_delay,A,8.646,0.698,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
 87,125,en,route_blockage,B,6.497,0.794,The route to store B is blocked for about 6 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
-88,125,fa,supplier_delay,C,7.937,0.672,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 8 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
-89,125,en,demand_surge,A,5.072,0.489,"Demand at store A has surged, conditions are moderate, and this lasts about 5 hours.",unknown,0.5
+88,125,fa,supplier_delay,C,7.937,0.672,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 8 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
+89,125,en,demand_surge,A,5.072,0.489,"Demand at store A has surged, conditions are moderate, and this lasts about 5 hours.",demand_surge,0.6574
 90,125,fa,vehicle_breakdown,B,4.945,0.936,خودرو در مسیر فروشگاه ب خراب شده است و حدود 5 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
 91,125,en,route_blockage,C,4.951,0.517,The route to store C is blocked for about 5 hours due to heavy traffic and the disruption is high.,route_blockage,0.7431
-92,125,fa,supplier_delay,A,8.646,0.7,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
-93,125,en,demand_surge,B,4.471,0.695,"Demand at store B has surged, conditions are high, and this lasts about 4 hours.",unknown,0.5
+92,125,fa,supplier_delay,A,8.646,0.7,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 9 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
+93,125,en,demand_surge,B,4.471,0.695,"Demand at store B has surged, conditions are high, and this lasts about 4 hours.",demand_surge,0.6574
 94,125,fa,route_blockage,C,2.333,0.617,مسیر فروشگاه ج به دلیل ترافیک سنگین حدود 2 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
-95,125,en,supplier_delay,A,11.882,0.641,The supplier shipment to store A is delayed by about 12 hours and severity is high.,unknown,0.5
-96,125,fa,supplier_delay,B,12.584,0.742,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 13 ساعت عقب افتاده و وضعیت زیاد است.,unknown,0.5
-97,125,en,supplier_delay,C,5.154,0.38,The supplier shipment to store C is delayed by about 5 hours and severity is moderate.,unknown,0.5
-98,125,fa,demand_surge,A,1.546,0.604,تقاضا در فروشگاه الف افزایش یافته و وضعیت زیاد است و حدود 2 ساعت ادامه دارد.,unknown,0.5
+95,125,en,supplier_delay,A,11.882,0.641,The supplier shipment to store A is delayed by about 12 hours and severity is high.,supplier_delay,0.6146
+96,125,fa,supplier_delay,B,12.584,0.742,تامین کننده محموله فروشگاه ب را با تاخیر ارسال می‌کند و تحویل حدود 13 ساعت عقب افتاده و وضعیت زیاد است.,supplier_delay,0.5978
+97,125,en,supplier_delay,C,5.154,0.38,The supplier shipment to store C is delayed by about 5 hours and severity is moderate.,supplier_delay,0.6146
+98,125,fa,demand_surge,A,1.546,0.604,تقاضا در فروشگاه الف افزایش یافته و وضعیت زیاد است و حدود 2 ساعت ادامه دارد.,demand_surge,0.4393
 99,125,en,vehicle_breakdown,B,2.452,0.441,The vehicle on the way to store B broke down for about 2 hours and severity is moderate.,vehicle_breakdown,0.6442
 100,125,fa,vehicle_breakdown,C,5.797,0.593,خودرو در مسیر فروشگاه ج خراب شده است و حدود 6 ساعت متوقف است و وضعیت زیاد است.,vehicle_breakdown,0.6442
-101,125,en,supplier_delay,A,5.932,0.826,The supplier shipment to store A is delayed by about 6 hours and severity is severe.,unknown,0.5
+101,125,en,supplier_delay,A,5.932,0.826,The supplier shipment to store A is delayed by about 6 hours and severity is severe.,supplier_delay,0.6146
 102,125,fa,route_blockage,B,2.932,0.783,مسیر فروشگاه ب به دلیل ترافیک سنگین حدود 3 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 103,125,en,vehicle_breakdown,C,3.324,0.776,The vehicle on the way to store C broke down for about 3 hours and severity is severe.,vehicle_breakdown,0.6442
 104,125,fa,route_blockage,A,6.526,0.764,مسیر فروشگاه الف به دلیل ترافیک سنگین حدود 7 ساعت مسدود است و وضعیت شدید گزارش شده است.,route_blockage,0.7744
 105,125,en,route_blockage,B,7.24,0.388,The route to store B is blocked for about 7 hours due to heavy traffic and the disruption is moderate.,route_blockage,0.7431
-106,125,fa,demand_surge,C,3.423,0.455,تقاضا در فروشگاه ج افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,unknown,0.5
-107,125,en,demand_surge,A,1.769,0.519,"Demand at store A has surged, conditions are high, and this lasts about 2 hours.",unknown,0.5
+106,125,fa,demand_surge,C,3.423,0.455,تقاضا در فروشگاه ج افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,demand_surge,0.4393
+107,125,en,demand_surge,A,1.769,0.519,"Demand at store A has surged, conditions are high, and this lasts about 2 hours.",demand_surge,0.6574
 108,125,fa,vehicle_breakdown,B,6.435,0.935,خودرو در مسیر فروشگاه ب خراب شده است و حدود 6 ساعت متوقف است و وضعیت شدید است.,vehicle_breakdown,0.6442
-109,125,en,supplier_delay,C,14.013,0.516,The supplier shipment to store C is delayed by about 14 hours and severity is high.,unknown,0.5
-110,125,fa,supplier_delay,A,14.75,0.849,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 15 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
+109,125,en,supplier_delay,C,14.013,0.516,The supplier shipment to store C is delayed by about 14 hours and severity is high.,supplier_delay,0.6146
+110,125,fa,supplier_delay,A,14.75,0.849,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 15 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
 111,125,en,route_blockage,B,4.203,0.333,The route to store B is blocked for about 4 hours due to heavy traffic and the disruption is moderate.,route_blockage,0.7431
-112,125,fa,demand_surge,C,2.942,0.421,تقاضا در فروشگاه ج افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,unknown,0.5
+112,125,fa,demand_surge,C,2.942,0.421,تقاضا در فروشگاه ج افزایش یافته و وضعیت متوسط است و حدود 3 ساعت ادامه دارد.,demand_surge,0.4393
 113,125,en,vehicle_breakdown,A,4.984,0.603,The vehicle on the way to store A broke down for about 5 hours and severity is high.,vehicle_breakdown,0.6442
 114,125,fa,route_blockage,B,2.231,0.545,مسیر فروشگاه ب به دلیل ترافیک سنگین حدود 2 ساعت مسدود است و وضعیت زیاد گزارش شده است.,route_blockage,0.7744
 115,125,en,route_blockage,C,9.979,0.945,The route to store C is blocked for about 10 hours due to heavy traffic and the disruption is severe.,route_blockage,0.7431
-116,125,fa,supplier_delay,A,12.807,0.434,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 13 ساعت عقب افتاده و وضعیت متوسط است.,unknown,0.5
+116,125,fa,supplier_delay,A,12.807,0.434,تامین کننده محموله فروشگاه الف را با تاخیر ارسال می‌کند و تحویل حدود 13 ساعت عقب افتاده و وضعیت متوسط است.,supplier_delay,0.5978
 117,125,en,vehicle_breakdown,B,4.912,0.385,The vehicle on the way to store B broke down for about 5 hours and severity is moderate.,vehicle_breakdown,0.6442
-118,125,fa,supplier_delay,C,13.699,0.769,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت شدید است.,unknown,0.5
+118,125,fa,supplier_delay,C,13.699,0.769,تامین کننده محموله فروشگاه ج را با تاخیر ارسال می‌کند و تحویل حدود 14 ساعت عقب افتاده و وضعیت شدید است.,supplier_delay,0.5978
 119,125,en,route_blockage,A,8.592,0.364,The route to store A is blocked for about 9 hours due to heavy traffic and the disruption is moderate.,route_blockage,0.7431

@@ -106,6 +106,7 @@ def _apply_feedback_duration_update(
         signal.duration_mean_hours,
         signal.duration_sd_hours**2,
         obs,
+        obs_var=max(1.0, signal.duration_sd_hours**2),
     )
     updated = signal.model_copy(
         update={
@@ -140,7 +141,14 @@ def run_pipeline(
     if obs:
         signal, feedback_applied = _apply_feedback_duration_update(signal, obs)
 
-    plans = generate_plans(signal, network, max_plans=max_plans)
+    plans = generate_plans(
+        signal,
+        network,
+        max_plans=max_plans,
+        shortfall_epsilon=(
+            risk_budget.max_service_shortfall_prob if risk_budget is not None else 0.10
+        ),
+    )
     scenarios = generate_scenarios(signal, network, reps, seed)
     evaluations = mark_pareto(evaluate_plans(plans, scenarios, network))
     gate = evaluate_gate(

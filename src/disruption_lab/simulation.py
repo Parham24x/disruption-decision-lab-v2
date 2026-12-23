@@ -11,7 +11,6 @@ where unmet_demand_penalty = UNMET_PENALTY_MULTIPLIER *
 delay_penalty_per_unit_hour * unmet_units.
 """
 
-import math
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -87,12 +86,24 @@ def _blocked_edges_for_scenario(
 
 
 def compute_cvar(samples: np.ndarray, alpha: float = 0.95) -> float:
-    """Exact empirical CVaR at level ``alpha``: mean of worst ceil((1-alpha)*n) samples."""
-    if len(samples) == 0:
+    """Empirical CVaR at level ``alpha`` (Rockafellar-Uryasev discrete form
+    with fractional tail sample, so alpha is honoured for every n)."""
+    arr = np.asarray(samples, dtype=float)
+    if len(arr) == 0:
         return 0.0
-    ordered = np.sort(samples)
-    k = max(1, math.ceil((1.0 - alpha) * len(ordered) - 1e-12))
-    return float(ordered[-k:].mean())
+    ordered = np.sort(arr)[::-1]
+    tail_mass = (1.0 - alpha) * len(ordered)
+    if tail_mass <= 0:
+        return float(ordered[0])
+    remaining = tail_mass
+    acc = 0.0
+    for value in ordered:
+        take = min(1.0, remaining)
+        acc += take * float(value)
+        remaining -= take
+        if remaining <= 1e-12:
+            break
+    return float(acc / tail_mass)
 
 
 def simulate_plan_scenario(
@@ -160,7 +171,7 @@ def simulate_plan_scenario(
             if (
                 scenario.disruption_type is DisruptionType.SUPPLIER_DELAY
                 and first
-                and edge.source == depot_id
+                and (edge.source == depot_id or network.node_by_id(edge.source).kind == "supplier")
             ):
                 yield env.timeout(scenario.duration_hours * scenario.severity)
 
@@ -230,7 +241,12 @@ def simulate_plan_scenario(
     if delivered_total > 0:
         weighted_delay = weighted_delay_sum / delivered_total
     elif total_demand > 0:
-        weighted_delay = max(TAIL_DELAY_THRESHOLD_HOURS + 1.0, scenario.duration_hours)
+        _deadlines = [
+            n.deadline_hours
+            for n in network.nodes
+            if n.kind == "store" and n.deadline_hours is not None
+        ]
+        weighted_delay = max(_deadlines) if _deadlines else 24.0
     else:
         weighted_delay = 0.0
     service = delivered_total / total_demand if total_demand > 0 else 1.0

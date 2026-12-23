@@ -38,7 +38,7 @@ Module responsibilities:
 | `pipeline.py` | `run_pipeline` composition and the demo output contract. |
 | `replanning.py` / `feedback.py` | Event-driven replanning that preserves executed assignments; append-only JSONL learning. |
 | `benchmark.py` | Synthetic benchmark arms, metrics, charts and generated reports. |
-| `cli.py` | `demo`, `benchmark`, `parser-eval`, `calibrate` commands. |
+| `cli.py` | `demo`, `benchmark`, `parser-eval`, `calibrate`, `sensitivity` commands. |
 | `streamlit_app.py` | Optional UI only; the core never imports Streamlit. |
 
 The core is independent of Streamlit, LangGraph, Jev and any live LLM. Live

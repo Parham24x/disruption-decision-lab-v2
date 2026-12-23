@@ -25,10 +25,11 @@ class RiskBudget(BaseModel):
     min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
     max_tail_risk: float = Field(default=0.25, ge=0.0, le=1.0)
     min_service_level: float = Field(default=0.80, ge=0.0, le=1.0)
-    # Default 0.50 fits nominal dispatch (safety_stock_fraction=0.0), where random
-    # demand noise alone causes P(SL < 0.95) ~= 0.40 even with zero disruption.
-    # Pass RiskBudget(max_service_shortfall_prob=0.05) when safety stock is buffered.
-    max_service_shortfall_prob: float = Field(default=0.50, ge=0.0, le=1.0)
+    # Pre-registered chance constraint (not tuned after seeing results).
+    # The planner sizes quantities with a safety factor derived from this
+    # epsilon (planner._effective_demand), so the constraint is satisfiable
+    # by construction instead of loosening the threshold to 0.50 as in v2.
+    max_service_shortfall_prob: float = Field(default=0.10, ge=0.0, le=1.0)
     max_cvar95_delay_hours: float = Field(default=5.0, ge=0.0)
     max_fixed_cost: float = Field(default=600.0, ge=0.0)
     max_unmet_demand_units: float | None = Field(default=None, ge=0.0)
@@ -194,8 +195,11 @@ def evaluate_gate(
             evaluated_plan_ids=evaluated_ids,
         )
 
+    # Fewest violated constraints first (selection score does not measure
+    # service/shortfall violations), then lowest selection score.
     least_bad_plan, least_bad_ev, least_bad_violations = min(
-        non_severe, key=lambda pev: selection_score(pev[1], weights)
+        non_severe,
+        key=lambda pev: (len(pev[2]), selection_score(pev[1], weights)),
     )
     reasons = [
         "no plan passes all risk constraints",

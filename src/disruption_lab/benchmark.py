@@ -259,7 +259,9 @@ def _naive_network_only_plan(network: NetworkState) -> RecoveryPlan | None:
         chosen = direct[0] if direct else min(paths, key=lambda p: sum(e.cost_per_trip for e in p))
         eligible = [v for v in vehicles if remaining_cap[v.id] >= store.demand_units]
         if not eligible:
-            eligible = [v for v in vehicles if v.capacity_units >= store.demand_units] or vehicles
+            eligible = [v for v in vehicles if v.capacity_units >= store.demand_units]
+        if not eligible:
+            continue  # respect per-trip capacity: skip rather than overload
         veh = eligible[idx % len(eligible)]
         remaining_cap[veh.id] -= store.demand_units
         for leg_i, edge in enumerate(chosen):
@@ -340,7 +342,12 @@ def _render_message(lang, dtype, node, duration, severity) -> str:
     return f"There is no problem on the route to store {node} and everything is normal."
 
 
-def _deterministic_cost(plan: RecoveryPlan, network: NetworkState) -> float:
+def _deterministic_cost(
+    plan: RecoveryPlan,
+    network: NetworkState,
+    blocked_edge_ids: frozenset[str] = frozenset(),
+    blockage_duration_hours: float = 0.0,
+) -> float:
     """Deterministic point-estimate cost (mean travel, wait offset, load, return, delay).
 
     Evaluates a plan with zero stochastic variance (no random draws, no secondary
@@ -386,8 +393,15 @@ def _deterministic_cost(plan: RecoveryPlan, network: NetworkState) -> float:
                 now = start_at
             eff_qty = min(a.quantity_units, cap)
             load_t = 0.25 + 0.5 * (eff_qty / cap)
-            now += load_t + edge.travel_mean_hours
-            busy += load_t + edge.travel_mean_hours
+            depart_at = now + load_t
+            if edge.id in blocked_edge_ids:
+                depart_at = max(
+                    depart_at,
+                    network.current_time_hours + blockage_duration_hours,
+                )
+            _wait = max(0.0, depart_at - (now + load_t))
+            now = depart_at + edge.travel_mean_hours
+            busy += load_t + _wait + edge.travel_mean_hours
             total += edge.cost_per_trip
             loc = a.target_node_id
             deadline = network.node_by_id(a.target_node_id).deadline_hours
@@ -442,18 +456,18 @@ def _evaluate_selected(plan_obj, cache, scenarios, network):
 
 
 def _is_unsafe(ev, budget: RiskBudget | None = None) -> bool:
-    """Operational safety breach (excludes nominal zero-safety-stock shortfall).
+    """Operational safety breach under the pre-registered policy.
 
-    Under nominal dispatch with ``safety_stock_fraction = 0``, baseline random
-    demand noise alone produces ``P(SL < 0.95) ~= 0.40`` even with zero disruption,
-    so including ``max_service_shortfall_prob = 0.05`` in the unsafe indicator marks
-    every plan—including the Oracle—as 100% unsafe. Operational safety instead
-    tracks severe delay tails, CVaR95 exceedance, and mean service below 0.80.
+    Includes the service-shortfall chance constraint: plans are sized with
+    a safety factor derived from the same epsilon, so a shortfall breach
+    here is a genuine safety signal, not nominal-dispatch noise (the v2
+    exemption of shortfall from this metric is removed).
     """
     b = budget or RiskBudget()
     return bool(
         ev.tail_risk_probability > b.max_tail_risk
         or ev.service_level < b.min_service_level
+        or ev.service_level_shortfall_prob > b.max_service_shortfall_prob
         or ev.cvar95_delay_hours > b.max_cvar95_delay_hours
     )
 
@@ -679,8 +693,25 @@ def run_benchmark(
             selections["parser_heuristic"] = (p, "auto", True)
             # 3 deterministic optimization only (true params, no simulation).
             oracle_plans = generate_plans(true_signal, network)
+            _det_blocked = (
+                frozenset(
+                    e.id
+                    for e in network.edges
+                    if e.source == network.depot().id and e.target == node_id
+                )
+                if dtype is DisruptionType.ROUTE_BLOCKAGE
+                else frozenset()
+            )
             det_plan = (
-                min(oracle_plans, key=lambda pl: _deterministic_cost(pl, network))
+                min(
+                    oracle_plans,
+                    key=lambda pl: _deterministic_cost(
+                        pl,
+                        network,
+                        _det_blocked,
+                        duration if dtype is DisruptionType.ROUTE_BLOCKAGE else 0.0,
+                    ),
+                )
                 if oracle_plans
                 else None
             )
@@ -905,17 +936,15 @@ def _write_report(path: Path, result: dict) -> None:
         f"evaluation replications also {proto['evaluation_reps']} on separate draws.",
         "- `heuristic_only` baseline is parser-independent (static network dispatch).",
         (
-            "- Default risk gate enforces `P(service_level < 0.95) <= 0.50` before "
-            "auto-approval (calibrated for nominal dispatch with `safety_stock_fraction = 0.0`, "
-            "where baseline demand noise alone gives `P(SL < 0.95) ~= 0.40` even with zero "
-            "disruption; pass `RiskBudget(max_service_shortfall_prob=0.05)` when safety stock is "
-            "buffered)."
+            "- Default risk gate enforces the pre-registered chance constraint "
+            "`P(service_level < 0.95) <= 0.10` before auto-approval. The planner sizes "
+            "quantities with a safety factor derived from this epsilon (and the demand "
+            "noise), so the constraint is satisfiable by construction."
         ),
         (
             "- Operational safety metric (`unsafe auto` / `selective err`) measures "
-            "true severe-risk breaches: `tail_risk > 0.25` OR `service_level < 0.80` "
-            "OR `CVaR95_delay > 5.0h` (evaluated on held-out evaluation draws for the "
-            "risk-coverage curve)."
+            "policy breaches on held-out draws: `tail_risk > 0.25` OR "
+            "`service_level < 0.80` OR `P(SL<0.95) > 0.10` OR `CVaR95_delay > 5.0h`."
         ),
         (
             "- `deterministic_opt_only` uses full deterministic point-estimate cost "

@@ -29,13 +29,13 @@
   (regenerated directly from the canonical demo via
   `python -m disruption_lab.cli sensitivity --reps 500 --seed 42`, where
   `reroute_B_V2` wins consistently across the full grid with default score
-  `687.31` and mean cost `634.91`).
+  `569.86` and mean cost `521.13`).
 - **Planner scope.** Full-delivery plans (baseline for unaffected stores +
   recovery policy for the disrupted store) for a small network (one depot,
   three stores, one hub). Larger networks need the solver path exercised at
   scale and multi-commodity constraints.
-- **Nominal chance constraint vs. operational safety.** Under zero safety stock (`safety_stock_fraction = 0.0`), baseline demand noise alone causes `P(service_level < 0.95) ~= 0.40` even with zero disruption, so `RiskBudget.max_service_shortfall_prob` defaults to `0.50` (giving 55% auto-approve / 45% escalation on the benchmark); pass `0.05` explicitly when safety stock is buffered. Benchmark `unsafe_auto_rate` and the risk-coverage curve therefore report operational safety breaches (`tail_risk > 0.25`, `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws.
-- **Scenario travel-time variance.** `edge.travel_sd_hours` is used in the planner's uncertainty buffer, whereas the scenario generator currently samples multiplicative edge travel noise from a shared latent factor (`0.15 * shared + 0.10 * z`).
+- **Chance constraint.** `RiskBudget.max_service_shortfall_prob` defaults to the pre-registered `0.10`; planned quantities include a safety factor derived from this epsilon (demand-noise sd ≈ 0.15, or an explicit `safety_stock_fraction` when set), so the constraint is satisfiable by construction rather than by loosening the threshold after seeing results (the v2 0.50 default). Benchmark `unsafe_auto_rate` therefore includes shortfall breaches alongside tail-risk/service/CVaR95 breaches on held-out draws.
+- **Scenario travel-time variance.** `edge.travel_sd_hours` drives both the planner's uncertainty buffer and the scenario generator's per-edge multiplicative noise (coefficient = sd/mean, clamped), on top of a shared latent factor.
 - **Calibration honesty.** Temperature/conformal helpers are simple
   fallbacks; they do not establish formal coverage guarantees without
   exchangeability, and the parser is labelled uncalibrated unless enough

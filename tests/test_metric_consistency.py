@@ -13,7 +13,11 @@ from disruption_lab.models import DisruptionType, PlanEvaluation, ProbabilisticS
 from disruption_lab.planner import generate_plans
 
 
-def test_is_unsafe_ignores_zero_safety_stock_nominal_shortfall():
+def test_is_unsafe_flags_shortfall_breach_under_preregistered_policy():
+    # v2 originally exempted shortfall from _is_unsafe (nominal-dispatch
+    # excuse) and loosened the gate to 0.50. Now the default epsilon is the
+    # pre-registered 0.10 and plans are safety-sized, so a 0.44 shortfall
+    # probability IS an operational breach.
     ev = PlanEvaluation(
         plan_id="oracle_like",
         reps=100,
@@ -28,7 +32,9 @@ def test_is_unsafe_ignores_zero_safety_stock_nominal_shortfall():
         tail_risk_probability=0.01,
         unmet_demand_units=8.0,
     )
-    assert not _is_unsafe(ev)
+    assert _is_unsafe(ev)
+    safe_ev = ev.model_copy(update={"service_level_shortfall_prob": 0.05})
+    assert not _is_unsafe(safe_ev)
 
 
 def test_is_unsafe_flags_real_operational_tail_risk():

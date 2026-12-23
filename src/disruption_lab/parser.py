@@ -317,9 +317,13 @@ def _extract_node(
     # If an edge like H-B was found, use its target node as affected_node_id.
     if edge_id and "-" in edge_id:
         return edge_id.split("-", 1)[1]
+    # Bare uppercase single-letter fallback ("... near B ..."), but never
+    # the English articles/pronoun "A"/"I": "A truck broke down" must not
+    # be extracted as store A (that false extraction auto-approved a plan
+    # in v2; regression-tested).
     source = raw_text if raw_text is not None else norm_text
     for tok in re.findall(r"[A-Za-z]+", source):
-        if len(tok) == 1 and tok in "ABCDEFGHIJ":
+        if len(tok) == 1 and tok in "ABCDEFGHIJ" and tok not in {"A", "I"}:
             return tok
     return None
 
@@ -433,9 +437,12 @@ _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
         ("panic buying", 1.6),
         ("unexpected demand", 1.5),
         ("surge", 1.1),
+        ("surged", 1.6),
+        ("تقاضا", 1.0),
     ],
     DisruptionType.SUPPLIER_DELAY: [
         ("تاخیر تامین کننده", 2.0),
+        ("با تاخیر", 1.2),
         ("تامین کننده تاخیر", 1.5),
         ("دیر رسیدن محموله", 1.5),
         ("محموله تامین کننده دیر", 1.5),
@@ -445,6 +452,7 @@ _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
         ("عدم ارسال تامین کننده", 1.6),
         ("بار نرسیده", 1.3),
         ("supplier delay", 2.0),
+        ("supplier shipment", 1.3),
         ("supplier is late", 1.5),
         ("late shipment from supplier", 1.5),
         ("vendor delay", 1.6),
@@ -601,8 +609,8 @@ def _score_text(
 ) -> dict[DisruptionType, float]:
     scores: dict[DisruptionType, float] = {t: 0.0 for t in DisruptionType}
     for dtype, keywords in _TYPE_KEYWORDS.items():
-        if dtype in negated_types:
-            continue
+        # Negation suppresses only the negated span (handled below via
+        # negated_spans), not every keyword of that type in the message.
         matched_spans: list[tuple[int, int]] = []
         for phrase, weight in keywords:
             spans = _find_term_spans(text, phrase)

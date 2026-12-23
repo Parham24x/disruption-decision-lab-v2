@@ -75,14 +75,16 @@ def test_no_negative_quantities_and_quantities_match_demand():
     signal = _signal()
     network = _network()
     plans = planner.generate_plans(signal, network)
-    demand_b = network.node_by_id("B").demand_units
+    # Quantities are safety-sized (derived from the policy epsilon), so they
+    # match the planned quantity, not the nominal demand.
+    demand_b = planner._effective_demand(network.node_by_id("B"), network)
     for plan in plans:
         assert all(a.quantity_units > 0 for a in plan.assignments)
         delivered_b = sum(a.quantity_units for a in plan.assignments if a.target_node_id == "B")
         if plan.plan_id.startswith("solver_"):
-            assert delivered_b == demand_b
+            assert abs(delivered_b - demand_b) < 1e-6
         elif any(a.target_node_id == "B" for a in plan.assignments):
-            assert delivered_b == demand_b
+            assert abs(delivered_b - demand_b) < 1e-6
 
 
 def test_signal_type_enum_used():

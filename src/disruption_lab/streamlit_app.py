@@ -148,7 +148,7 @@ if result is not None:
                 selected_plan_id=result.gate.selected_plan_id,
                 executed_plan_id=result.gate.selected_plan_id,
                 parser_predicted_type=result.signal.top_type.value,
-                observed_duration_hours=result.signal.duration_mean_hours,
+                observed_duration_hours=None,  # a prediction is not an observation
             ),
         )
         st.success(f"Recorded approval (seq={rec.seq}) for {rec.executed_plan_id}.")
@@ -173,7 +173,7 @@ if result is not None:
                 selected_plan_id=result.gate.selected_plan_id,
                 executed_plan_id=override_id,
                 parser_predicted_type=result.signal.top_type.value,
-                observed_duration_hours=result.signal.duration_mean_hours,
+                observed_duration_hours=None,  # a prediction is not an observation
             ),
         )
         st.info(f"Recorded override (seq={rec.seq}) to {override_id}.")

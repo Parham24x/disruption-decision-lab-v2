@@ -72,16 +72,22 @@ def record_parser_outcome(
 
 
 def update_duration_posterior(
-    prior_mean: float, prior_var: float, observations: list[float]
+    prior_mean: float,
+    prior_var: float,
+    observations: list[float],
+    obs_var: float | None = None,
 ) -> tuple[float, float]:
-    """Normal-Normal update with known observation variance (= prior_var)."""
-    if prior_var <= 0:
-        raise ValueError("prior_var must be positive")
+    """Normal-Normal update. Observation variance is explicit (defaults to
+    prior_var only for backward compatibility — callers should pass it)."""
+    if obs_var is None:
+        obs_var = prior_var
+    if prior_var <= 0 or obs_var <= 0:
+        raise ValueError("prior_var and obs_var must be positive")
     if not observations:
         return float(prior_mean), float(prior_var)
     prior_precision = 1.0 / prior_var
-    post_precision = prior_precision + len(observations) / prior_var
-    post_mean = (prior_mean * prior_precision + sum(observations) / prior_var) / post_precision
+    post_precision = prior_precision + len(observations) / obs_var
+    post_mean = (prior_mean * prior_precision + sum(observations) / obs_var) / post_precision
     return float(post_mean), float(1.0 / post_precision)
 
 

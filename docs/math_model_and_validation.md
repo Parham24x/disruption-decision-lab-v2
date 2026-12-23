@@ -60,17 +60,17 @@ The solver executes with a clean backend fallback chain: **OR-Tools CP-SAT -> Pu
 Across `R` common-random-number scenario draws, let `D_(1) <= ... <= D_(R)` be the sorted weighted delivery delays and `S_r` the service level in replication `r`.
 
 ```math
-k = \max(1, \lceil 0.05 \cdot R \rceil)
-\text{CVaR}_{0.95}(D) = \frac{1}{k} \sum_{j = R - k + 1}^{R} D_{(j)}
+\tau = 0.05 \cdot R, \quad k = \lfloor \tau \rfloor, \quad \phi = \tau - k
+\text{CVaR}_{0.95}(D) = \frac{1}{\tau} \left( \sum_{j = R-k+1}^{R} D_{(j)} + \phi \, D_{(R-k)} \right)
 P(\text{service\_level} < 0.95) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}[S_r < 0.95]
 ```
 
-A feasible plan passes the deterministic Risk Gate if all active constraints hold (default `epsilon_SL = 0.50` is calibrated for nominal dispatch with `safety_stock_fraction = 0.0`, where baseline demand noise alone gives `P(SL < 0.95) ~= 0.40`; pass `RiskBudget(max_service_shortfall_prob=0.05)` when safety stock is buffered):
+A feasible plan passes the deterministic Risk Gate if all active constraints hold (default `epsilon_SL = 0.10`, pre-registered; the planner sizes quantities with a safety factor derived from this epsilon — `1 + 0.15 * z_{1-epsilon}` for demand-noise sd ≈ 0.15 — unless `safety_stock_fraction` is set explicitly, so the chance constraint is satisfiable by construction):
 
 ```math
 P(\text{delay} > 5\text{h}) \le \theta_{\text{tail}} \quad (\text{default } 0.25)
 \mathbb{E}[\text{service\_level}] \ge s_{\min} \quad (\text{default } 0.80)
-P(\text{service\_level} < 0.95) \le \epsilon_{SL} \quad (\text{default } 0.50)
+P(\text{service\_level} < 0.95) \le \epsilon_{SL} \quad (\text{default } 0.10)
 \text{CVaR}_{0.95}(D) \le \theta_{\text{cvar}} \quad (\text{default } 5.0\text{h})
 c_{\text{fixed}} \le C_{\max} \quad (\text{default } 600)
 ```

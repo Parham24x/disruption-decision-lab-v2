@@ -17,15 +17,16 @@
   escalation and executes the gate-selected plan for cost accounting. No real
   human participated.
 - **Live models:** none used. No LLM/Jev/API key was supplied or called.
-- **Thresholds:** spec defaults, with `max_service_shortfall_prob` calibrated
-  to `0.50` for the zero-safety-stock regime (pass `0.05` when safety stock is
-  buffered); remaining thresholds were not tuned on the test scenarios; sensitivity to delay penalty (x0.5/x1/x2) and tail-risk
+- **Thresholds:** pre-registered defaults in `gate.RiskBudget`
+  (`max_service_shortfall_prob = 0.10`); the planner sizes quantities with
+  a safety factor derived from this epsilon, so the chance constraint is
+  satisfiable by construction; thresholds were not tuned on the test
+  scenarios; sensitivity to delay penalty (x0.5/x1/x2) and tail-risk
   threshold (0.15/0.25/0.35) is reported on a 30-episode subset.
-- **Operational safety vs. chance constraint:** `unsafe_auto_rate` and the
-  risk-coverage curve evaluate severe operational breaches (`tail_risk > 0.25`,
-  `service < 0.80`, or `CVaR95 > 5.0h`) on held-out draws, separated from the
-  default nominal chance constraint `P(SL < 0.95) <= 0.50` (calibrated for
-  zero safety stock; pass `0.05` explicitly when safety stock is buffered).
+- **Operational safety:** `unsafe_auto_rate` and the risk-coverage curve
+  evaluate policy breaches on held-out draws (`tail_risk > 0.25`,
+  `service < 0.80`, `P(SL < 0.95) > 0.10`, or `CVaR95 > 5.0h`), consistent
+  with the pre-registered chance constraint the planner sizes for.
 - **Fair baselines:** `heuristic_only` respects single-trip vehicle capacity,
   and `deterministic_opt_only` uses deterministic point-estimate cost
   (mean travel, loading, return legs, wait offsets, split cost, and deadline
