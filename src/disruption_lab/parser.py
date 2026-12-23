@@ -8,8 +8,9 @@ distribution is consumed by scenario generation.
 
 import re
 import unicodedata
+from typing import Protocol, runtime_checkable
 
-from disruption_lab.models import DisruptionType, ProbabilisticSignal
+from disruption_lab.models import DisruptionEvent, DisruptionType, ProbabilisticSignal
 
 # --------------------------------------------------------------------------
 # Normalization
@@ -421,7 +422,11 @@ _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
     DisruptionType.DEMAND_SURGE: [
         ("افزایش تقاضا", 2.0),
         ("تقاضا زیاد", 1.5),
+        ("تقاضای بالا رفته", 1.8),
+        ("تقاضا بالا رفته", 1.8),
         ("تقاضای بالا", 1.5),
+        ("تقاضا بالا", 1.5),
+        ("بالا رفتن تقاضا", 1.8),
         ("هجوم مشتری", 1.5),
         ("سفارش ها زیاد", 1.5),
         ("افزایش سفارش", 1.5),
@@ -431,6 +436,9 @@ _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
         ("demand surge", 2.0),
         ("demand spike", 1.6),
         ("demand increased", 1.5),
+        ("demand went up", 1.5),
+        ("demand is up", 1.4),
+        ("demand rose", 1.5),
         ("orders surged", 1.6),
         ("spike in orders", 1.6),
         ("peak demand", 1.5),
@@ -439,6 +447,7 @@ _TYPE_KEYWORDS_RAW: dict[DisruptionType, list[tuple[str, float]]] = {
         ("surge", 1.1),
         ("surged", 1.6),
         ("تقاضا", 1.0),
+        ("تقاضای", 1.0),
     ],
     DisruptionType.SUPPLIER_DELAY: [
         ("تاخیر تامین کننده", 2.0),
@@ -548,6 +557,7 @@ _RESOLUTION_CUES_RAW = [
 _RESOLUTION_CUES = list(dict.fromkeys(normalize_text(p) for p in _RESOLUTION_CUES_RAW))
 
 _CONTRAST_SPLIT_RE = re.compile(r"\b(?:ولی|اما|لیکن|however|but|although|yet)\b", flags=re.UNICODE)
+_CLAUSE_SPLIT_RE = re.compile(r"\s*[،,;؛]\s*|\s+و\s+|\s+and\s+", flags=re.UNICODE)
 
 _NEGATION_PATTERNS_RAW: list[tuple[str, DisruptionType]] = [
     ("مسدود نیست", DisruptionType.ROUTE_BLOCKAGE),
@@ -625,12 +635,92 @@ def _score_text(
     return scores
 
 
+def _split_clauses(raw_text: str) -> list[tuple[str, str]]:
+    """Split a message into candidate clauses while keeping (raw, norm) aligned."""
+    raw_parts = [p.strip() for p in _CLAUSE_SPLIT_RE.split(raw_text) if p.strip()]
+    out: list[tuple[str, str]] = []
+    for part in raw_parts:
+        norm_part = normalize_text(part)
+        if len(norm_part.split()) >= 2:
+            out.append((part, norm_part))
+    return out
+
+
+def _extract_clause_events(raw_text: str) -> list[DisruptionEvent]:
+    """Extract active disruption events clause-by-clause to prevent entity bleed."""
+    events: list[DisruptionEvent] = []
+    for raw_clause, norm_clause in _split_clauses(raw_text):
+        negated_types: set[DisruptionType] = set()
+        negated_spans: list[tuple[int, int]] = []
+        for phrase, dtype in _NEGATION_PATTERNS:
+            spans = _find_term_spans(norm_clause, phrase)
+            if spans:
+                negated_types.add(dtype)
+                negated_spans.extend(spans)
+        scores = _score_text(norm_clause, negated_types, negated_spans)
+        active = {t: s for t, s in scores.items() if t in _TYPE_KEYWORDS and s > 0.0}
+        if not active:
+            continue
+        clause_type = max(active.items(), key=lambda kv: kv[1])[0]
+        edge_id = _extract_edge(norm_clause, raw_text=raw_clause)
+        vehicle_id = _extract_vehicle(norm_clause, raw_text=raw_clause)
+        node_id = _extract_node(norm_clause, raw_text=raw_clause, edge_id=edge_id)
+        sev, _ = _extract_severity(norm_clause)
+        dur = _extract_duration_hours(norm_clause)
+        events.append(
+            DisruptionEvent(
+                disruption_type=clause_type,
+                affected_node_id=node_id,
+                affected_edge_id=edge_id,
+                affected_vehicle_id=vehicle_id,
+                severity_mean=sev,
+                duration_mean_hours=dur if dur is not None else _DEFAULT_DURATION[clause_type],
+                clause_text=raw_clause,
+            )
+        )
+    return events
+
+
+def _is_compound_event_list(events: list[DisruptionEvent]) -> bool:
+    """Return True if two or more clauses describe distinct disruptions/targets."""
+    if len(events) < 2:
+        return False
+    types = {e.disruption_type for e in events}
+    nodes = {e.affected_node_id for e in events if e.affected_node_id is not None}
+    edges = {e.affected_edge_id for e in events if e.affected_edge_id is not None}
+    vehicles = {e.affected_vehicle_id for e in events if e.affected_vehicle_id is not None}
+    return len(types) >= 2 or len(nodes) >= 2 or len(edges) >= 2 or len(vehicles) >= 2
+
+
+@runtime_checkable
+class MessageParser(Protocol):
+    """Pluggable parser protocol for swapping rule-based or LLM adapters."""
+
+    def parse(self, text: str) -> ProbabilisticSignal: ...
+
+
+class RuleBasedParser:
+    """Default offline bilingual rule-based implementation of MessageParser."""
+
+    def __init__(self, source: str = "rules") -> None:
+        self.source = source
+
+    def parse(self, text: str) -> ProbabilisticSignal:
+        return parse_message(text, source=self.source)
+
+
 def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     """Parse a Persian/English disruption message into a ProbabilisticSignal."""
     raw = text
     norm = normalize_text(text)
 
     scoring_text, resolved_cue = _active_scoring_text(norm)
+
+    # Detect multi-disruption compound messages before flat whole-message scoring.
+    clause_events = _extract_clause_events(raw) if not resolved_cue else []
+    is_compound = _is_compound_event_list(clause_events)
+    primary_event = clause_events[0] if is_compound else None
+    secondary_events = clause_events[1:] if is_compound else []
 
     negated_types: set[DisruptionType] = set()
     negated_spans: list[tuple[int, int]] = []
@@ -664,11 +754,27 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     elif none_hit:
         scores[DisruptionType.NONE] = 1.0
 
-    edge_id = _extract_edge(norm, raw_text=raw)
-    vehicle_id = _extract_vehicle(norm, raw_text=raw)
-    node = _extract_node(norm, raw_text=raw, edge_id=edge_id)
-    severity_mean, severity_sd = _extract_severity(scoring_text)
-    duration = _extract_duration_hours(scoring_text)
+    if primary_event is not None:
+        # Keep primary event's (type, node, edge, vehicle) strictly paired to its clause.
+        edge_id = primary_event.affected_edge_id
+        vehicle_id = primary_event.affected_vehicle_id
+        node = primary_event.affected_node_id
+        severity_mean = primary_event.severity_mean
+        severity_sd = 0.15
+        duration = _extract_duration_hours(normalize_text(primary_event.clause_text))
+        # Ensure primary clause type leads probabilities while retaining secondary mass.
+        primary_scores = _score_text(normalize_text(primary_event.clause_text), set(), [])
+        for dtype, sc in primary_scores.items():
+            if dtype in _TYPE_KEYWORDS and sc > scores[dtype]:
+                scores[dtype] = sc
+        if scores[primary_event.disruption_type] < max(scores.values()):
+            scores[primary_event.disruption_type] = max(scores.values()) + 0.5
+    else:
+        edge_id = _extract_edge(norm, raw_text=raw)
+        vehicle_id = _extract_vehicle(norm, raw_text=raw)
+        node = _extract_node(norm, raw_text=raw, edge_id=edge_id)
+        severity_mean, severity_sd = _extract_severity(scoring_text)
+        duration = _extract_duration_hours(scoring_text)
 
     weights: dict[DisruptionType, float] = {}
     for dtype in DisruptionType:
@@ -679,7 +785,7 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
     second_score = sorted(scores.values(), reverse=True)[1] if len(scores) > 1 else 0.0
     if disruption_total == 0 and not none_hit:
         weights[DisruptionType.UNKNOWN] = 3.0
-    elif top_score - second_score <= 1.0 and disruption_total > 0:
+    elif is_compound or (top_score - second_score <= 1.0 and disruption_total > 0):
         weights[DisruptionType.UNKNOWN] = 1.6
     else:
         weights[DisruptionType.UNKNOWN] = 0.45
@@ -692,11 +798,15 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
 
     ambiguity_penalty = 0.72 if (top_prob - second_prob) < 0.12 else 1.0
     clarity = ambiguity_penalty
+    if is_compound:
+        clarity *= 0.65
     if node is None and top_type is not DisruptionType.NONE:
         clarity *= 0.88
     if duration is None and top_type is not DisruptionType.NONE:
         clarity *= 0.88
     confidence = min(0.97, top_prob * clarity)
+    if is_compound:
+        confidence = min(confidence, 0.49)
     if top_type is DisruptionType.UNKNOWN:
         confidence = min(confidence, 0.5)
     if top_type is DisruptionType.NONE:
@@ -722,4 +832,6 @@ def parse_message(text: str, source: str = "rules") -> ProbabilisticSignal:
         source=source,
         raw_text=raw,
         resolved_cue_detected=resolved_cue,
+        is_compound=is_compound,
+        secondary_disruptions=secondary_events,
     )

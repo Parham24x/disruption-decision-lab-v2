@@ -9,7 +9,9 @@ path cost plus soft deadline tardiness under travel-time uncertainty.
 from collections import defaultdict
 from statistics import NormalDist
 
+from disruption_lab.gate import DEFAULT_MAX_SERVICE_SHORTFALL_PROB
 from disruption_lab.models import (
+    DisruptionType,
     Edge,
     NetworkState,
     Node,
@@ -67,20 +69,52 @@ def _sources_with_inventory(network: NetworkState) -> list[Node]:
     return [n for n in network.nodes if n.inventory_units > 0]
 
 
-def _effective_demand(node: Node, network: NetworkState, epsilon: float = 0.10) -> float:
-    """Planned quantity per store.
+def _surge_multiplier(node_id: str, signal: ProbabilisticSignal | None) -> float:
+    """Expected demand multiplier for a parsed DEMAND_SURGE signal.
 
-    Explicit ``safety_stock_fraction`` wins. Otherwise derive the safety
-    factor from the policy chance-constraint level epsilon and the scenario
-    demand noise (sd ~= 0.15), so P(scenario demand > planned) ~= epsilon
-    by construction. This replaces loosening the gate threshold after the
-    fact (the v2 0.50 default)."""
+    Matches the scenario generator's boost (0.6 * severity on the affected
+    store, 0.1 * severity on other stores) when DEMAND_SURGE is the dominant
+    type or carries substantial probability (>= 0.25), plus any explicit
+    secondary DEMAND_SURGE event from a compound message.
+    """
+    if signal is None:
+        return 1.0
+    boost = 0.0
+    p_surge = signal.type_probabilities.get(DisruptionType.DEMAND_SURGE, 0.0)
+    if (
+        signal.top_type is DisruptionType.DEMAND_SURGE or p_surge >= 0.25
+    ) and signal.severity_mean > 0.0:
+        if signal.affected_node_id == node_id:
+            boost += p_surge * 0.6 * signal.severity_mean
+        else:
+            boost += p_surge * 0.1 * signal.severity_mean
+    for sec in signal.secondary_disruptions:
+        if sec.disruption_type is DisruptionType.DEMAND_SURGE and sec.affected_node_id == node_id:
+            boost += 0.6 * sec.severity_mean
+    return 1.0 + boost
+
+
+def _effective_demand(
+    node: Node,
+    network: NetworkState,
+    epsilon: float = DEFAULT_MAX_SERVICE_SHORTFALL_PROB,
+    signal: ProbabilisticSignal | None = None,
+) -> float:
+    """Planned quantity per store, including safety factor and surge boost.
+
+    Explicit ``safety_stock_fraction`` wins for the base safety buffer.
+    Otherwise derive the safety factor from the policy chance-constraint level
+    epsilon and the scenario demand noise (sd ~= 0.15), then scale by any
+    active DEMAND_SURGE multiplier from ``signal``.
+    """
     if node.kind != "store":
         return node.demand_units
     if network.safety_stock_fraction > 0:
-        return node.demand_units * (1.0 + network.safety_stock_fraction)
-    z = NormalDist().inv_cdf(1.0 - min(max(epsilon, 1e-6), 0.5))
-    return node.demand_units * max(1.0, 1.0 + 0.15 * z)
+        base = node.demand_units * (1.0 + network.safety_stock_fraction)
+    else:
+        z = NormalDist().inv_cdf(1.0 - min(max(epsilon, 1e-6), 0.5))
+        base = node.demand_units * max(1.0, 1.0 + 0.15 * z)
+    return base * _surge_multiplier(node.id, signal)
 
 
 def _check_plan(
@@ -88,6 +122,8 @@ def _check_plan(
     assignments: list[ShipmentAssignment],
     *,
     allow_blocked_edge: bool = False,
+    signal: ProbabilisticSignal | None = None,
+    shortfall_epsilon: float = DEFAULT_MAX_SERVICE_SHORTFALL_PROB,
 ) -> list[str]:
     reasons: list[str] = []
     per_source: dict[str, float] = defaultdict(float)
@@ -138,7 +174,7 @@ def _check_plan(
         except KeyError:
             reasons.append(f"unknown target node {node_id}")
             continue
-        max_dem = _effective_demand(node, network)
+        max_dem = _effective_demand(node, network, epsilon=shortfall_epsilon, signal=signal)
         if node.demand_units > 0 and qty > max_dem + 1e-9:
             reasons.append(f"target {node_id} demand {max_dem:.1f} below planned {qty:.1f}")
     return reasons
@@ -388,8 +424,16 @@ def _make_plan(
     split_fraction: float | None = None,
     allow_blocked_edge: bool = False,
     node_inferred: bool = False,
+    signal: ProbabilisticSignal | None = None,
+    shortfall_epsilon: float = DEFAULT_MAX_SERVICE_SHORTFALL_PROB,
 ) -> RecoveryPlan | None:
-    reasons = _check_plan(network, assignments, allow_blocked_edge=allow_blocked_edge)
+    reasons = _check_plan(
+        network,
+        assignments,
+        allow_blocked_edge=allow_blocked_edge,
+        signal=signal,
+        shortfall_epsilon=shortfall_epsilon,
+    )
     if reasons:
         if diagnostics is not None:
             diagnostics.extend(f"{plan_id}: {r}" for r in reasons)
@@ -414,7 +458,8 @@ def _baseline_assignments_for_unaffected(
     path_assignments_fn,
     diagnostics: list[str] | None = None,
     blocked_edge_ids: set[str] | None = None,
-    shortfall_epsilon: float = 0.10,
+    shortfall_epsilon: float = DEFAULT_MAX_SERVICE_SHORTFALL_PROB,
+    signal: ProbabilisticSignal | None = None,
 ) -> list[ShipmentAssignment]:
     """Build baseline delivery assignments for stores not targeted by the disruption."""
     if not unaffected_stores or not vehicles:
@@ -423,7 +468,7 @@ def _baseline_assignments_for_unaffected(
     out: list[ShipmentAssignment] = []
     veh_load: dict[str, float] = {v.id: 0.0 for v in vehicles}
     for idx, store in enumerate(unaffected_stores):
-        eff_dem = _effective_demand(store, network, shortfall_epsilon)
+        eff_dem = _effective_demand(store, network, shortfall_epsilon, signal=signal)
         options = _paths(network, source_id, store.id)
         if not options:
             continue
@@ -452,7 +497,7 @@ def generate_plans(
     network: NetworkState,
     max_plans: int = 24,
     diagnostics: list[str] | None = None,
-    shortfall_epsilon: float = 0.10,
+    shortfall_epsilon: float = DEFAULT_MAX_SERVICE_SHORTFALL_PROB,
 ) -> list[RecoveryPlan]:
     """Generate parameterized feasible recovery plans.
 
@@ -489,7 +534,7 @@ def generate_plans(
         blocked_edges.add(signal.affected_edge_id)
 
     unaffected_stores = [n for n in stores if n.id != target.id]
-    demand = _effective_demand(target, network, shortfall_epsilon)
+    demand = _effective_demand(target, network, shortfall_epsilon, signal=signal)
     node_tag = target.id
     direct = _direct_edge(network, source.id, target.id)
     alt_paths = [
@@ -528,6 +573,7 @@ def generate_plans(
         diagnostics,
         blocked_edge_ids=blocked_edges,
         shortfall_epsilon=shortfall_epsilon,
+        signal=signal,
     )
 
     template_cap = max(0, max_plans - 1) if max_plans > 0 else 0
@@ -550,6 +596,8 @@ def generate_plans(
                         diagnostics,
                         allow_blocked_edge=True,
                         node_inferred=node_inferred,
+                        signal=signal,
+                        shortfall_epsilon=shortfall_epsilon,
                     )
                 )
         if vehicles and vehicles[0].capacity_units >= demand:
@@ -571,6 +619,8 @@ def generate_plans(
                     diagnostics,
                     allow_blocked_edge=True,
                     node_inferred=node_inferred,
+                    signal=signal,
+                    shortfall_epsilon=shortfall_epsilon,
                 )
             )
 
@@ -586,6 +636,8 @@ def generate_plans(
                         network,
                         diagnostics,
                         node_inferred=node_inferred,
+                        signal=signal,
+                        shortfall_epsilon=shortfall_epsilon,
                     )
                 )
 
@@ -600,6 +652,8 @@ def generate_plans(
                 diagnostics,
                 use_backup=True,
                 node_inferred=node_inferred,
+                signal=signal,
+                shortfall_epsilon=shortfall_epsilon,
             )
         )
 
@@ -622,6 +676,8 @@ def generate_plans(
                         diagnostics,
                         split_fraction=frac,
                         node_inferred=node_inferred,
+                        signal=signal,
+                        shortfall_epsilon=shortfall_epsilon,
                     )
                 )
 
@@ -644,6 +700,8 @@ def generate_plans(
                         diagnostics,
                         split_fraction=frac,
                         node_inferred=node_inferred,
+                        signal=signal,
+                        shortfall_epsilon=shortfall_epsilon,
                     )
                 )
 
@@ -666,10 +724,14 @@ def generate_plans(
                     use_backup=True,
                     split_fraction=frac,
                     node_inferred=node_inferred,
+                    signal=signal,
+                    shortfall_epsilon=shortfall_epsilon,
                 )
             )
 
-    demands = {n.id: _effective_demand(n, network, shortfall_epsilon) for n in stores}
+    demands = {
+        n.id: _effective_demand(n, network, shortfall_epsilon, signal=signal) for n in stores
+    }
     path_by_store: dict[str, list[Edge]] = {}
     for store in stores:
         options = _paths(network, source.id, store.id)
@@ -698,6 +760,8 @@ def generate_plans(
                 network,
                 diagnostics,
                 node_inferred=node_inferred,
+                signal=signal,
+                shortfall_epsilon=shortfall_epsilon,
             )
             if solver_plan is not None and len(plans) < max_plans:
                 plans.append(solver_plan)

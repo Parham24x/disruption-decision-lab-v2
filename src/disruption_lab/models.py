@@ -15,6 +15,18 @@ class DisruptionType(StrEnum):
     UNKNOWN = "unknown"
 
 
+class DisruptionEvent(BaseModel):
+    """A single disruption event extracted from an individual message clause."""
+
+    disruption_type: DisruptionType
+    affected_node_id: str | None = None
+    affected_edge_id: str | None = None
+    affected_vehicle_id: str | None = None
+    severity_mean: float = Field(default=0.45, ge=0.0, le=1.0)
+    duration_mean_hours: float = Field(default=0.0, ge=0.0)
+    clause_text: str = ""
+
+
 class ProbabilisticSignal(BaseModel):
     """A probabilistic disruption signal extracted from a text message."""
 
@@ -31,6 +43,8 @@ class ProbabilisticSignal(BaseModel):
     raw_text: str = ""
     resolved_cue_detected: bool = False
     feedback_calibrated: bool = False
+    is_compound: bool = False
+    secondary_disruptions: list[DisruptionEvent] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _validate_probabilities(self) -> "ProbabilisticSignal":

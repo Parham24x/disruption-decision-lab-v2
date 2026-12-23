@@ -3,7 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from disruption_lab.gate import RiskBudget, evaluate_gate
+from disruption_lab.gate import DEFAULT_MAX_SERVICE_SHORTFALL_PROB, RiskBudget, evaluate_gate
 from disruption_lab.models import (
     GateDecision,
     GateOutcome,
@@ -180,7 +180,9 @@ def replan(
         signal,
         temp,
         shortfall_epsilon=(
-            risk_budget.max_service_shortfall_prob if risk_budget is not None else 0.10
+            risk_budget.max_service_shortfall_prob
+            if risk_budget is not None
+            else DEFAULT_MAX_SERVICE_SHORTFALL_PROB
         ),
     )
     replan_status = "planned"

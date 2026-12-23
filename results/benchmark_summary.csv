@@ -1,8 +1,8 @@
-arm,n_episodes,mean_cost,cost_ci_low,cost_ci_high,mean_service_level,mean_shortfall_prob,mean_delay_hours,p95_delay_hours,cvar95_delay_hours,mean_regret_vs_oracle,unsafe_auto_rate,escalation_rate,infeasible_exec_rate,mean_latency_s
-heuristic_only,120,702.19,651.52,756.41,0.9334,0.4586,0.692,1.9494,2.5023,176.83,1.0,0.0,0.0,0.0
-parser_heuristic,120,1195.56,1018.37,1370.88,0.9864,0.1056,3.334,5.3726,6.0126,670.2,0.475,0.0,0.0,0.0
-deterministic_opt_only,120,557.52,506.19,613.2,0.9864,0.1056,0.7423,2.0494,2.5828,32.16,0.2917,0.0,0.0,0.0
-parser_sim_no_gate,120,596.65,550.68,647.27,0.9793,0.1293,0.5286,1.6849,2.1785,71.29,0.3917,0.0,0.0,0.1791
-parser_opt_sim_no_gate,120,527.79,478.76,582.46,0.9854,0.1083,0.5725,1.6869,2.1733,2.43,0.2833,0.0,0.0,0.1791
-full_system_gate,120,529.47,480.28,584.01,0.9848,0.1099,0.5611,1.6689,2.1519,4.11,0.0083,0.3583,0.0,0.1791
-oracle_upper_bound,120,525.36,477.6,577.59,0.9832,0.1153,0.4926,1.5557,2.028,0.0,0.275,0.0,0.0,0.0
+arm,n_episodes,n_auto_approved,n_escalated,n_unsafe_auto,mean_cost,cost_ci_low,cost_ci_high,mean_service_level,mean_shortfall_prob,mean_delay_hours,p95_delay_hours,cvar95_delay_hours,mean_regret_vs_oracle,conditional_unsafe_auto_rate,unsafe_auto_rate,escalation_rate,infeasible_exec_rate,mean_latency_s
+heuristic_only,120,120,0,120,702.19,651.52,756.41,0.9334,0.4586,0.692,1.9494,2.5023,193.21,1.0,1.0,0.0,0.0,0.0
+parser_heuristic,120,120,0,43,1162.08,981.75,1343.16,0.994,0.0395,3.2869,5.285,5.9146,653.11,0.3583,0.3583,0.0,0.0,0.0
+deterministic_opt_only,120,120,0,18,540.75,488.86,598.11,0.9954,0.0289,0.7426,2.0571,2.5939,31.78,0.15,0.15,0.0,0.0,0.0
+parser_sim_no_gate,120,120,0,33,574.89,526.94,628.67,0.9869,0.0632,0.5328,1.7042,2.1966,65.92,0.275,0.275,0.0,0.0,0.1883
+parser_opt_sim_no_gate,120,120,0,20,504.52,453.45,561.13,0.993,0.0422,0.5725,1.6913,2.1682,-4.46,0.1667,0.1667,0.0,0.0,0.1883
+full_system_gate,120,86,34,1,506.2,455.69,562.09,0.9924,0.0438,0.5611,1.6734,2.1468,-2.78,0.0116,0.0083,0.2833,0.0,0.1883
+oracle_upper_bound,120,120,0,16,508.98,458.76,563.2,0.9921,0.0386,0.495,1.5759,2.0587,0.0,0.1333,0.1333,0.0,0.0,0.0

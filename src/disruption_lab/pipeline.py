@@ -10,7 +10,7 @@ from disruption_lab.feedback import (
     load_duration_observations,
     update_duration_posterior,
 )
-from disruption_lab.gate import RiskBudget, evaluate_gate
+from disruption_lab.gate import DEFAULT_MAX_SERVICE_SHORTFALL_PROB, RiskBudget, evaluate_gate
 from disruption_lab.models import (
     GateDecision,
     GateOutcome,
@@ -20,7 +20,7 @@ from disruption_lab.models import (
     RecoveryPlan,
 )
 from disruption_lab.pareto import SelectionWeights, mark_pareto
-from disruption_lab.parser import parse_message
+from disruption_lab.parser import MessageParser, parse_message
 from disruption_lab.planner import generate_plans
 from disruption_lab.scenarios import generate_scenarios
 from disruption_lab.simulation import evaluate_plans
@@ -132,8 +132,9 @@ def run_pipeline(
     feedback_observations: dict[str, list[float]] | None = None,
     audit_path: str | Path | None = None,
     max_plans: int = 24,
+    parser: MessageParser | None = None,
 ) -> PipelineResult:
-    signal = parse_message(message)
+    signal = parser.parse(message) if parser is not None else parse_message(message)
     obs = feedback_observations
     if obs is None and feedback_path is not None:
         obs = load_duration_observations(feedback_path)
@@ -146,7 +147,9 @@ def run_pipeline(
         network,
         max_plans=max_plans,
         shortfall_epsilon=(
-            risk_budget.max_service_shortfall_prob if risk_budget is not None else 0.10
+            risk_budget.max_service_shortfall_prob
+            if risk_budget is not None
+            else DEFAULT_MAX_SERVICE_SHORTFALL_PROB
         ),
     )
     scenarios = generate_scenarios(signal, network, reps, seed)

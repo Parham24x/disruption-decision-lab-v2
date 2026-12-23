@@ -17,7 +17,7 @@
   escalation and executes the gate-selected plan for cost accounting. No real
   human participated.
 - **Live models:** none used. No LLM/Jev/API key was supplied or called.
-- **Thresholds:** pre-registered defaults in `gate.RiskBudget`
+- **Thresholds:** project design defaults in `gate.RiskBudget` (not pre-registered)
   (`max_service_shortfall_prob = 0.10`); the planner sizes quantities with
   a safety factor derived from this epsilon, so the chance constraint is
   satisfiable by construction; thresholds were not tuned on the test
@@ -26,7 +26,10 @@
 - **Operational safety:** `unsafe_auto_rate` and the risk-coverage curve
   evaluate policy breaches on held-out draws (`tail_risk > 0.25`,
   `service < 0.80`, `P(SL < 0.95) > 0.10`, or `CVaR95 > 5.0h`), consistent
-  with the pre-registered chance constraint the planner sizes for.
+  with the project default chance constraint. Reports explicitly separate
+  conditional `unsafe_auto / n_auto_approved` from global `unsafe_auto / N`
+  and `escalation_rate` (unmodeled human decision & latency risk), plus a
+  sensitivity table for 0% / 5% / 10% hypothetical human error rates.
 - **Fair baselines:** `heuristic_only` respects single-trip vehicle capacity,
   and `deterministic_opt_only` uses deterministic point-estimate cost
   (mean travel, loading, return legs, wait offsets, split cost, and deadline

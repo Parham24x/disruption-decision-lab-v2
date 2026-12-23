@@ -50,17 +50,18 @@ Pairing a bilingual probabilistic parser (with negation/resolution awareness and
 
 All figures below come directly from `results/benchmark.json` (regenerated synthetic benchmark after metric & baseline fixes: **120 episodes** across 3 master seeds `[123, 124, 125]`, **150 decision & 150 evaluation replications** on separate seeds, `ortools` solver active, parser-independent `heuristic_only` baseline, no live LLM/Jev model used).
 
-| Arm | Mean Cost | 95% CI | Service | CVaR95 Delay (h) | Regret | Unsafe Auto | Escalation |
-|---|---:|---|---:|---:|---:|---:|---:|
-| `heuristic_only` | 702.2 | [651.5, 756.4] | 0.933 | 2.50 | 176.8 | 1.000 | 0.000 |
-| `parser_heuristic` | 1195.6 | [1018.4, 1370.9] | 0.986 | 6.01 | 670.2 | 0.475 | 0.000 |
-| `deterministic_opt_only` | 557.5 | [506.2, 613.2] | 0.986 | 2.58 | 32.2 | 0.292 | 0.000 |
-| `parser_sim_no_gate` | 596.6 | [550.7, 647.3] | 0.979 | 2.18 | 71.3 | 0.392 | 0.000 |
-| `parser_opt_sim_no_gate` | 527.8 | [478.8, 582.5] | 0.985 | 2.17 | 2.4 | 0.283 | 0.000 |
-| **`full_system_gate`** | **529.5** | **[480.3, 584.0]** | **0.985** | **2.15** | **4.1** | **0.008** | **0.358** |
-| `oracle_upper_bound` | 525.4 | [477.6, 577.6] | 0.983 | 2.03 | 0.0 | 0.275 | 0.000 |
+| Arm | Mean Cost | 95% CI | Service | CVaR95 Delay (h) | Regret | Unsafe\|Auto | Global Unsafe (/N) | Escalation (unmodeled) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| `heuristic_only` | 702.2 | [651.5, 756.4] | 0.933 | 2.50 | 193.2 | 1.000 (120/120) | 1.000 | 0.000 |
+| `parser_heuristic` | 1162.1 | [981.8, 1343.2] | 0.994 | 5.91 | 653.1 | 0.358 (43/120) | 0.358 | 0.000 |
+| `deterministic_opt_only` | 540.8 | [488.9, 598.1] | 0.995 | 2.59 | 31.8 | 0.150 (18/120) | 0.150 | 0.000 |
+| `parser_sim_no_gate` | 574.9 | [526.9, 628.7] | 0.987 | 2.20 | 65.9 | 0.275 (33/120) | 0.275 | 0.000 |
+| `parser_opt_sim_no_gate` | 504.5 | [453.4, 561.1] | 0.993 | 2.17 | -4.5 | 0.167 (20/120) | 0.167 | 0.000 |
+| **`full_system_gate`** | **506.2** | **[455.7, 562.1]** | **0.992** | **2.15** | **-2.8** | **0.012 (1/86)** | **0.008** | **0.283** |
+| `oracle_upper_bound` | 509.0 | [458.8, 563.2] | 0.992 | 2.06 | 0.0 | 0.133 (16/120) | 0.133 | 0.000 |
 
-- **Metric definitions**: `Unsafe Auto` measures policy breaches on held-out draws (`tail_risk > 0.25`, `service < 0.80`, `P(SL < 0.95) > 0.10`, or `CVaR95 > 5.0h`). The default chance constraint is the pre-registered `P(SL < 0.95) <= 0.10`; the planner sizes quantities with a safety factor derived from this epsilon (demand-noise sd ≈ 0.15; an explicit `safety_stock_fraction` overrides it), so the constraint is satisfiable by construction. `heuristic_only` respects single-trip vehicle capacity, and `deterministic_opt_only` uses full deterministic point-estimate cost (including wait offsets, blockage clearance, and deadline delays) without stochastic variance. On this benchmark the full gate auto-approves 64.2% of episodes and escalates 35.8%, with unsafe-auto 0.008 on held-out draws.
+- **Metric definitions**: `Unsafe|Auto` is the **conditional** policy breach rate on auto-approved episodes only (`unsafe_auto / n_auto_approved`), separated from `Global Unsafe (/N)` (`unsafe_auto / N`) and from `Escalation` (`n_escalated / N`), which represents **unmodeled human decision & latency risk** (total system unsafe rate under hypothetical human error rates of 0% / 5% / 10% on the 34 escalated episodes is `0.008` / `0.022` / `0.037`). Policy breaches on held-out draws are `tail_risk > 0.25`, `service < 0.80`, `P(SL < 0.95) > 0.10`, or `CVaR95 > 5.0h`.
+- **Default threshold & scope**: `max_service_shortfall_prob = 0.10` is a **project design default (not pre-registered)** standardized across code and UI (earlier prototypes used `0.05` strict and v2 briefly used `0.50` for zero-safety-stock nominal dispatch; callers can pass `0.05` explicitly). Planned quantities apply both epsilon-derived safety sizing and `DEMAND_SURGE` multipliers. All data is **synthetic**, and the default parser is offline rule-based (a pluggable `MessageParser` protocol lets an LLM adapter drop in without modifying downstream code). On this benchmark `full_system_gate` auto-approves 71.7% (86/120) and escalates 28.3% (34/120), with conditional unsafe rate `0.012 (1/86)`.
 - **Parser (held-out template test, `n = 24`)**: FA `0.833`, EN `0.833`, overall `0.833` (Brier `0.327`, duration MAE `1.000h`).
 - **Parser (out-of-template synthetic OOD, `n = 40`)**: FA `0.800`, EN `0.950`, overall `0.875` (Brier `0.210`, duration MAE `0.469h`).
 - **Calibration (no in-sample leakage)**: Temperature scaling fitted on `validation` (`n = 24`, `T = 0.75`) and evaluated on held-out `test` (`n = 24`).
@@ -92,7 +93,7 @@ Post-constraint tie-breaking score (never overrides the Risk Gate):
 \mathrm{score}(p) = \mathbb{E}[\mathrm{cost}(p)] + 25 \cdot \mathrm{CVaR}_{0.95}(\mathrm{delay}(p)) + 200 \cdot P(\mathrm{delay}(p) > 5\text{h})
 ```
 
-Default chance constraint: `P(service_level < 0.95) <= 0.10` (pre-registered; planned quantities include a safety factor derived from this epsilon). Mandatory escalation to `human_review` triggers whenever the disruption type is `unknown` or the affected node cannot be identified from the message.
+Default chance constraint: `P(service_level < 0.95) <= 0.10` (project design default, not pre-registered; strict values such as `0.05` remain explicitly configurable via `RiskBudget`). Planned quantities include epsilon-derived safety sizing plus `DEMAND_SURGE` adjustments. Mandatory escalation to `human_review` triggers whenever the disruption type is `unknown`, the affected node cannot be identified, or a compound/multi-disruption alert is detected.
 
 ## Quickstart
 

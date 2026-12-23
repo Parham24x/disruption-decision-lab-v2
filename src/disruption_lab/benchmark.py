@@ -456,7 +456,7 @@ def _evaluate_selected(plan_obj, cache, scenarios, network):
 
 
 def _is_unsafe(ev, budget: RiskBudget | None = None) -> bool:
-    """Operational safety breach under the pre-registered policy.
+    """Operational safety breach under the project default RiskBudget policy.
 
     Includes the service-shortfall chance constraint: plans are sized with
     a safety factor derived from the same epsilon, so a shortfall breach
@@ -814,11 +814,19 @@ def run_benchmark(
         recs = arm_records[arm]
         costs = np.array([r["cost"] for r in recs], dtype=float)
         ci_lo, ci_hi = _bootstrap_ci(costs, seed=seed + 777)
+        n_total = len(recs)
+        n_escalated = int(sum(r["escalated"] for r in recs))
+        n_auto = n_total - n_escalated
+        n_unsafe_auto = int(sum(r["unsafe_auto"] for r in recs))
+        cond_unsafe = (n_unsafe_auto / n_auto) if n_auto > 0 else 0.0
         summary_rows.append(
             {
                 "arm": arm,
-                "n_episodes": len(recs),
-                "mean_cost": round(float(costs.mean()), 2) if len(costs) else 0.0,
+                "n_episodes": n_total,
+                "n_auto_approved": n_auto,
+                "n_escalated": n_escalated,
+                "n_unsafe_auto": n_unsafe_auto,
+                "mean_cost": round(float(costs.mean()), 2) if n_total else 0.0,
                 "cost_ci_low": round(ci_lo, 2),
                 "cost_ci_high": round(ci_hi, 2),
                 "mean_service_level": _mean_round(recs, "service_level"),
@@ -827,12 +835,27 @@ def run_benchmark(
                 "p95_delay_hours": _mean_round(recs, "p95_delay"),
                 "cvar95_delay_hours": _mean_round(recs, "cvar95_delay"),
                 "mean_regret_vs_oracle": _mean_round(recs, "regret", 2),
+                "conditional_unsafe_auto_rate": round(cond_unsafe, 4),
                 "unsafe_auto_rate": _mean_round(recs, "unsafe_auto"),
                 "escalation_rate": _mean_round(recs, "escalated"),
                 "infeasible_exec_rate": _mean_round(recs, "infeasible_exec"),
                 "mean_latency_s": _mean_round(recs, "latency_s"),
             }
         )
+
+    gate_row = next(r for r in summary_rows if r["arm"] == "full_system_gate")
+    n_tot_g = max(1, gate_row["n_episodes"])
+    human_error_sensitivity = [
+        {
+            "assumed_human_error_rate": h_err,
+            "expected_unsafe_escalated": round(h_err * gate_row["n_escalated"], 2),
+            "total_system_unsafe_rate": round(
+                (gate_row["n_unsafe_auto"] + h_err * gate_row["n_escalated"]) / n_tot_g,
+                4,
+            ),
+        }
+        for h_err in (0.0, 0.05, 0.10)
+    ]
 
     risk_coverage_curve = _compute_risk_coverage_curve(curve_records)
     multi_network_rows = _run_multi_network_suite(reps=reps, seed=seed)
@@ -883,6 +906,7 @@ def run_benchmark(
     sensitivity = {
         "delay_penalty_factor_mean_full_system_cost": penalty_sens,
         "tail_risk_threshold_auto_approve_rate": tail_sens,
+        "human_error_sensitivity": human_error_sensitivity,
         "subset_episodes": len(sensitivity_data),
     }
     protocol = {
@@ -936,15 +960,19 @@ def _write_report(path: Path, result: dict) -> None:
         f"evaluation replications also {proto['evaluation_reps']} on separate draws.",
         "- `heuristic_only` baseline is parser-independent (static network dispatch).",
         (
-            "- Default risk gate enforces the pre-registered chance constraint "
-            "`P(service_level < 0.95) <= 0.10` before auto-approval. The planner sizes "
-            "quantities with a safety factor derived from this epsilon (and the demand "
-            "noise), so the constraint is satisfiable by construction."
+            "- Default risk gate enforces the project design-default chance constraint "
+            "`P(service_level < 0.95) <= 0.10` (not pre-registered; strict values like "
+            "`0.05` remain caller-configurable) before auto-approval. The planner sizes "
+            "quantities with a safety factor derived from this epsilon (and demand-surge "
+            "adjustments when `DEMAND_SURGE` is detected)."
         ),
         (
-            "- Operational safety metric (`unsafe auto` / `selective err`) measures "
-            "policy breaches on held-out draws: `tail_risk > 0.25` OR "
-            "`service_level < 0.80` OR `P(SL<0.95) > 0.10` OR `CVaR95_delay > 5.0h`."
+            "- Operational safety metrics separate **conditional unsafe rate on "
+            "auto-approved episodes** (`unsafe_auto / n_auto_approved`) from global "
+            "`unsafe_auto / N` and from `escalation` (`n_escalated / N`), which represents "
+            "unmodeled human decision & latency risk. A policy breach on held-out draws is "
+            "`tail_risk > 0.25` OR `service_level < 0.80` OR `P(SL<0.95) > 0.10` OR "
+            "`CVaR95_delay > 5.0h`."
         ),
         (
             "- `deterministic_opt_only` uses full deterministic point-estimate cost "
@@ -955,14 +983,17 @@ def _write_report(path: Path, result: dict) -> None:
         "",
         "## Headline results by arm",
         "",
-        "| arm | mean cost | 95% CI | service | CVaR95 delay | regret | unsafe auto | escalation |",
-        "|---|---:|---|---:|---:|---:|---:|---:|",
+        "| arm | mean cost | 95% CI | service | CVaR95 delay | regret "
+        r"| unsafe\|auto | global unsafe (/N) | escalation (unmodeled) |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|",
     ]
     for row in result["arms"]:
         lines.append(
             f"| {row['arm']} | {row['mean_cost']:.1f} | [{row['cost_ci_low']:.1f}, "
             f"{row['cost_ci_high']:.1f}] | {row['mean_service_level']:.3f} | "
             f"{row['cvar95_delay_hours']:.2f} | {row['mean_regret_vs_oracle']:.1f} | "
+            f"{row['conditional_unsafe_auto_rate']:.3f} "
+            f"({row['n_unsafe_auto']}/{row['n_auto_approved']}) | "
             f"{row['unsafe_auto_rate']:.3f} | {row['escalation_rate']:.3f} |"
         )
 
@@ -1015,7 +1046,21 @@ def _write_report(path: Path, result: dict) -> None:
         "- Tail-risk threshold auto-approve rates: "
         f"{sens.get('tail_risk_threshold_auto_approve_rate')}",
         "",
+        "## Human-error sensitivity on escalated episodes (`full_system_gate`)",
+        "",
+        "Escalated episodes represent **unmodeled human decision & latency risk** "
+        "(do not treat escalated cases as automatically safe).",
+        "",
+        "| assumed human error rate | expected unsafe escalated | total system unsafe (/N) |",
+        "|---:|---:|---:|",
     ]
+    for row in sens.get("human_error_sensitivity", []):
+        lines.append(
+            f"| {row['assumed_human_error_rate']:.0%} | "
+            f"{row['expected_unsafe_escalated']:.2f} | "
+            f"{row['total_system_unsafe_rate']:.3f} |"
+        )
+    lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -1045,20 +1090,26 @@ def _write_charts(
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(11, 4))
-    width = 0.35
+    width = 0.27
     ax.bar(
-        x - width / 2,
+        x - width,
+        [r["conditional_unsafe_auto_rate"] for r in summary_rows],
+        width,
+        label="unsafe | auto-approved",
+    )
+    ax.bar(
+        x,
         [r["unsafe_auto_rate"] for r in summary_rows],
         width,
-        label="unsafe auto-exec",
+        label="global unsafe (/N)",
     )
     ax.bar(
-        x + width / 2,
+        x + width,
         [r["escalation_rate"] for r in summary_rows],
         width,
-        label="escalation",
+        label="escalation (unmodeled risk)",
     )
-    ax.set_title("Operational unsafe auto-execution vs escalation by arm")
+    ax.set_title("Conditional unsafe rate vs global unsafe (/N) vs unmodeled escalation")
     ax.set_xticks(x, arms, rotation=35, ha="right", fontsize=8)
     ax.set_ylim(0, 1.05)
     ax.legend()

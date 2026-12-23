@@ -5,22 +5,22 @@ All data in this benchmark is synthetic. No live LLM/Jev model was used.
 - Scenarios: 120 episodes across master seeds [123, 124, 125] (episodes per seed: [40, 40, 40])
 - Decision replications per plan: 150; evaluation replications also 150 on separate draws.
 - `heuristic_only` baseline is parser-independent (static network dispatch).
-- Default risk gate enforces the pre-registered chance constraint `P(service_level < 0.95) <= 0.10` before auto-approval. The planner sizes quantities with a safety factor derived from this epsilon (and the demand noise), so the constraint is satisfiable by construction.
-- Operational safety metric (`unsafe auto` / `selective err`) measures policy breaches on held-out draws: `tail_risk > 0.25` OR `service_level < 0.80` OR `P(SL<0.95) > 0.10` OR `CVaR95_delay > 5.0h`.
+- Default risk gate enforces the project design-default chance constraint `P(service_level < 0.95) <= 0.10` (not pre-registered; strict values like `0.05` remain caller-configurable) before auto-approval. The planner sizes quantities with a safety factor derived from this epsilon (and demand-surge adjustments when `DEMAND_SURGE` is detected).
+- Operational safety metrics separate **conditional unsafe rate on auto-approved episodes** (`unsafe_auto / n_auto_approved`) from global `unsafe_auto / N` and from `escalation` (`n_escalated / N`), which represents unmodeled human decision & latency risk. A policy breach on held-out draws is `tail_risk > 0.25` OR `service_level < 0.80` OR `P(SL<0.95) > 0.10` OR `CVaR95_delay > 5.0h`.
 - `deterministic_opt_only` uses full deterministic point-estimate cost (mean travel, loading, return legs, departure wait offset, split cost, and deadline delay) with zero stochastic variance.
 - Human-review assumption: On human_review/block the full-system arm counts an escalation and executes the gate-selected least-bad plan for cost accounting; no real human was involved.
 
 ## Headline results by arm
 
-| arm | mean cost | 95% CI | service | CVaR95 delay | regret | unsafe auto | escalation |
-|---|---:|---|---:|---:|---:|---:|---:|
-| heuristic_only | 702.2 | [651.5, 756.4] | 0.933 | 2.50 | 176.8 | 1.000 | 0.000 |
-| parser_heuristic | 1195.6 | [1018.4, 1370.9] | 0.986 | 6.01 | 670.2 | 0.475 | 0.000 |
-| deterministic_opt_only | 557.5 | [506.2, 613.2] | 0.986 | 2.58 | 32.2 | 0.292 | 0.000 |
-| parser_sim_no_gate | 596.6 | [550.7, 647.3] | 0.979 | 2.18 | 71.3 | 0.392 | 0.000 |
-| parser_opt_sim_no_gate | 527.8 | [478.8, 582.5] | 0.985 | 2.17 | 2.4 | 0.283 | 0.000 |
-| full_system_gate | 529.5 | [480.3, 584.0] | 0.985 | 2.15 | 4.1 | 0.008 | 0.358 |
-| oracle_upper_bound | 525.4 | [477.6, 577.6] | 0.983 | 2.03 | 0.0 | 0.275 | 0.000 |
+| arm | mean cost | 95% CI | service | CVaR95 delay | regret | unsafe\|auto | global unsafe (/N) | escalation (unmodeled) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| heuristic_only | 702.2 | [651.5, 756.4] | 0.933 | 2.50 | 193.2 | 1.000 (120/120) | 1.000 | 0.000 |
+| parser_heuristic | 1162.1 | [981.8, 1343.2] | 0.994 | 5.91 | 653.1 | 0.358 (43/120) | 0.358 | 0.000 |
+| deterministic_opt_only | 540.8 | [488.9, 598.1] | 0.995 | 2.59 | 31.8 | 0.150 (18/120) | 0.150 | 0.000 |
+| parser_sim_no_gate | 574.9 | [526.9, 628.7] | 0.987 | 2.20 | 65.9 | 0.275 (33/120) | 0.275 | 0.000 |
+| parser_opt_sim_no_gate | 504.5 | [453.4, 561.1] | 0.993 | 2.17 | -4.5 | 0.167 (20/120) | 0.167 | 0.000 |
+| full_system_gate | 506.2 | [455.7, 562.1] | 0.992 | 2.15 | -2.8 | 0.012 (1/86) | 0.008 | 0.283 |
+| oracle_upper_bound | 509.0 | [458.8, 563.2] | 0.992 | 2.06 | 0.0 | 0.133 (16/120) | 0.133 | 0.000 |
 
 ## Risk-coverage / selective-prediction curve
 
@@ -29,12 +29,12 @@ All data in this benchmark is synthetic. No live LLM/Jev model was used.
 | 0.90 | 0.05 | 0.05 | 0.000 | 0.000 | 0.000 |
 | 0.80 | 0.15 | 0.05 | 0.000 | 0.000 | 0.000 |
 | 0.70 | 0.25 | 0.05 | 0.117 | 0.000 | 0.000 |
-| 0.60 | 0.25 | 0.10 | 0.583 | 0.014 | 0.008 |
-| 0.55 | 0.25 | 0.20 | 0.750 | 0.067 | 0.050 |
-| 0.45 | 0.35 | 0.35 | 0.767 | 0.087 | 0.067 |
-| 0.35 | 0.50 | 0.60 | 0.892 | 0.215 | 0.192 |
-| 0.20 | 0.80 | 1.00 | 0.892 | 0.215 | 0.192 |
-| 0.00 | 1.00 | 1.00 | 0.892 | 0.215 | 0.192 |
+| 0.60 | 0.25 | 0.10 | 0.658 | 0.013 | 0.008 |
+| 0.55 | 0.25 | 0.20 | 0.817 | 0.051 | 0.042 |
+| 0.45 | 0.35 | 0.35 | 0.825 | 0.061 | 0.050 |
+| 0.35 | 0.50 | 0.60 | 0.892 | 0.084 | 0.075 |
+| 0.20 | 0.80 | 1.00 | 0.892 | 0.084 | 0.075 |
+| 0.00 | 1.00 | 1.00 | 0.892 | 0.084 | 0.075 |
 
 ## Multi-network & simultaneous-disruption suite
 
@@ -57,5 +57,15 @@ All data in this benchmark is synthetic. No live LLM/Jev model was used.
 
 ## Sensitivity (subset of episodes)
 
-- Delay-penalty factor mean full-system cost: {'x0.5': 440.8, 'x1': 544.81, 'x2': 752.85}
-- Tail-risk threshold auto-approve rates: {'0.15': {'auto_approve_rate': 0.7, 'n': 30}, '0.25': {'auto_approve_rate': 0.7, 'n': 30}, '0.35': {'auto_approve_rate': 0.7, 'n': 30}}
+- Delay-penalty factor mean full-system cost: {'x0.5': 430.64, 'x1': 524.32, 'x2': 711.68}
+- Tail-risk threshold auto-approve rates: {'0.15': {'auto_approve_rate': 0.7667, 'n': 30}, '0.25': {'auto_approve_rate': 0.7667, 'n': 30}, '0.35': {'auto_approve_rate': 0.7667, 'n': 30}}
+
+## Human-error sensitivity on escalated episodes (`full_system_gate`)
+
+Escalated episodes represent **unmodeled human decision & latency risk** (do not treat escalated cases as automatically safe).
+
+| assumed human error rate | expected unsafe escalated | total system unsafe (/N) |
+|---:|---:|---:|
+| 0% | 0.00 | 0.008 |
+| 5% | 1.70 | 0.022 |
+| 10% | 3.40 | 0.037 |

@@ -6,8 +6,8 @@ Canonical demo setup: `message_en.txt` on `network.json` (`reps=500`, `seed=42`)
 
 Default repository weights are **`w_cvar = 25`**, **`w_tail = 200`**. Note that this is a **linear scalarization** applied only *after* hard risk-budget constraints (and not a replacement for exploring the full non-convex Pareto front).
 
-- Evaluated plans: 14 (Pareto-optimal candidates: 3)
-- Pareto-optimal plan IDs: **reroute_B_V1, reroute_B_V2, backup_B**
+- Evaluated plans: 14 (Pareto-optimal candidates: 2)
+- Pareto-optimal plan IDs: **reroute_B_V2, backup_B**
 - Gate outcome: `auto_approve`, selected plan: **`reroute_B_V2`**
 - Default weights winner: **`reroute_B_V2`** (score 569.86, mean cost 521.13, CVaR95 1.93h)
 - Distinct winning plans across grid: **reroute_B_V2**

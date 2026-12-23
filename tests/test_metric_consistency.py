@@ -15,9 +15,9 @@ from disruption_lab.planner import generate_plans
 
 def test_is_unsafe_flags_shortfall_breach_under_preregistered_policy():
     # v2 originally exempted shortfall from _is_unsafe (nominal-dispatch
-    # excuse) and loosened the gate to 0.50. Now the default epsilon is the
-    # pre-registered 0.10 and plans are safety-sized, so a 0.44 shortfall
-    # probability IS an operational breach.
+    # excuse) and loosened the gate to 0.50. The project design default is
+    # standardized at 0.10 (not pre-registered) and plans are safety-sized,
+    # so a 0.44 shortfall probability IS an operational breach.
     ev = PlanEvaluation(
         plan_id="oracle_like",
         reps=100,

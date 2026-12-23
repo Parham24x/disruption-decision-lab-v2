@@ -85,7 +85,7 @@ plan is at least as good on every objective and strictly better on one.
 ## Gate rules
 
 Default risk budget: min confidence 0.55, max tail risk 0.25, min service
-0.80, max shortfall prob P(SL < 0.95) <= 0.10 (pre-registered; planned quantities include a safety factor derived from this epsilon), max CVaR95 delay 5h, max fixed cost 600, max unmet demand disabled (`None`) by default.
+0.80, max shortfall prob P(SL < 0.95) <= 0.10 (project design default via `DEFAULT_MAX_SERVICE_SHORTFALL_PROB`, not pre-registered; strict values like `0.05` remain explicitly configurable), max CVaR95 delay 5h, max fixed cost 600, max unmet demand disabled (`None`) by default. Planned quantities include epsilon-derived safety sizing and `DEMAND_SURGE` adjustments.
 The gate removes infeasible plans, applies the hard constraints to every
 remaining plan, and then: pass + sufficient confidence → auto-approve the
 lowest-score passing Pareto plan; pass + low confidence → human review with

@@ -20,16 +20,21 @@ from disruption_lab.models import (
 )
 from disruption_lab.pareto import SelectionWeights, selection_score
 
+DEFAULT_MAX_SERVICE_SHORTFALL_PROB = 0.10
+
 
 class RiskBudget(BaseModel):
     min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
     max_tail_risk: float = Field(default=0.25, ge=0.0, le=1.0)
     min_service_level: float = Field(default=0.80, ge=0.0, le=1.0)
-    # Pre-registered chance constraint (not tuned after seeing results).
-    # The planner sizes quantities with a safety factor derived from this
-    # epsilon (planner._effective_demand), so the constraint is satisfiable
-    # by construction instead of loosening the threshold to 0.50 as in v2.
-    max_service_shortfall_prob: float = Field(default=0.10, ge=0.0, le=1.0)
+    # Project design default (not pre-registered): earlier prototypes used 0.05
+    # (strict) and v2 temporarily loosened to 0.50 for zero-safety-stock
+    # nominal dispatch. Standardized at 0.10 paired with epsilon-derived
+    # safety-sized planned quantities in planner._effective_demand. Callers
+    # may still pass stricter values (e.g. 0.05) explicitly.
+    max_service_shortfall_prob: float = Field(
+        default=DEFAULT_MAX_SERVICE_SHORTFALL_PROB, ge=0.0, le=1.0
+    )
     max_cvar95_delay_hours: float = Field(default=5.0, ge=0.0)
     max_fixed_cost: float = Field(default=600.0, ge=0.0)
     max_unmet_demand_units: float | None = Field(default=None, ge=0.0)
@@ -130,6 +135,17 @@ def evaluate_gate(
         mandatory_review_reasons.append(
             "affected node could not be identified from message; "
             "human review required instead of guessing"
+        )
+    if signal.is_compound or signal.secondary_disruptions:
+        sec_desc = ", ".join(
+            f"{ev.disruption_type.value}"
+            + (f"@{ev.affected_node_id}" if ev.affected_node_id else "")
+            for ev in signal.secondary_disruptions
+        )
+        detail = f" ({sec_desc})" if sec_desc else ""
+        mandatory_review_reasons.append(
+            f"compound/multi-disruption alert detected{detail}; "
+            "human review required before execution"
         )
 
     passing = [(p, e) for p, e, v in scored if not v]

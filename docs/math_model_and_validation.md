@@ -65,7 +65,7 @@ Across `R` common-random-number scenario draws, let `D_(1) <= ... <= D_(R)` be t
 P(\text{service\_level} < 0.95) \approx \frac{1}{R} \sum_{r=1}^{R} \mathbf{1}[S_r < 0.95]
 ```
 
-A feasible plan passes the deterministic Risk Gate if all active constraints hold (default `epsilon_SL = 0.10`, pre-registered; the planner sizes quantities with a safety factor derived from this epsilon — `1 + 0.15 * z_{1-epsilon}` for demand-noise sd ≈ 0.15 — unless `safety_stock_fraction` is set explicitly, so the chance constraint is satisfiable by construction):
+A feasible plan passes the deterministic Risk Gate if all active constraints hold (default `epsilon_SL = 0.10`, project design default via `DEFAULT_MAX_SERVICE_SHORTFALL_PROB` — not pre-registered; strict values such as `0.05` remain explicitly configurable. Earlier prototypes used `0.05`, and v2 temporarily loosened to `0.50` for nominal zero-safety-stock dispatch. The planner sizes quantities with `1 + 0.15 * z_{1-epsilon}` — or explicit `safety_stock_fraction` — multiplied by any active `DEMAND_SURGE` boost):
 
 ```math
 P(\text{delay} > 5\text{h}) \le \theta_{\text{tail}} \quad (\text{default } 0.25)

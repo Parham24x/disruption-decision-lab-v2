@@ -1,12 +1,12 @@
 {
   "signal": {
     "type_probabilities": {
-      "route_blockage": 0.6442307692307693,
-      "vehicle_breakdown": 0.0673076923076923,
-      "demand_surge": 0.0673076923076923,
-      "supplier_delay": 0.0673076923076923,
-      "none": 0.0673076923076923,
-      "unknown": 0.08653846153846154
+      "route_blockage": 0.6442307692307694,
+      "vehicle_breakdown": 0.06730769230769232,
+      "demand_surge": 0.06730769230769232,
+      "supplier_delay": 0.06730769230769232,
+      "none": 0.06730769230769232,
+      "unknown": 0.08653846153846155
     },
     "affected_node_id": "B",
     "affected_edge_id": null,
@@ -15,14 +15,15 @@
     "severity_sd": 0.08,
     "duration_mean_hours": 6.0,
     "duration_sd_hours": 1.5,
-    "confidence": 0.6442307692307693,
+    "confidence": 0.6442307692307694,
     "source": "rules",
     "resolved_cue_detected": false,
-    "feedback_calibrated": false
+    "feedback_calibrated": false,
+    "is_compound": false,
+    "secondary_disruptions": []
   },
   "plans_evaluated": 14,
   "pareto_plan_ids": [
-    "reroute_B_V1",
     "reroute_B_V2",
     "backup_B"
   ],
@@ -52,7 +53,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.122,
-      "unmet_demand_units": 1.8516897788057904,
+      "unmet_demand_units": 1.8516897788057913,
       "pareto_optimal": false
     },
     {
@@ -67,7 +68,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.024,
-      "unmet_demand_units": 1.851689778805791,
+      "unmet_demand_units": 1.8516897788057904,
       "pareto_optimal": false
     },
     {
@@ -82,7 +83,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.086,
-      "unmet_demand_units": 1.8516897788057904,
+      "unmet_demand_units": 1.8516897788057913,
       "pareto_optimal": false
     },
     {
@@ -97,8 +98,8 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.002,
-      "unmet_demand_units": 1.8516897788057904,
-      "pareto_optimal": true
+      "unmet_demand_units": 1.8516897788057913,
+      "pareto_optimal": false
     },
     {
       "plan_id": "reroute_B_V2",
@@ -112,7 +113,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.002,
-      "unmet_demand_units": 1.851689778805791,
+      "unmet_demand_units": 1.8516897788057904,
       "pareto_optimal": true
     },
     {
@@ -127,7 +128,7 @@
       "service_level": 0.9612188724717169,
       "service_level_shortfall_prob": 0.14,
       "tail_risk_probability": 0.0,
-      "unmet_demand_units": 5.270988128453726,
+      "unmet_demand_units": 5.270988128453727,
       "pareto_optimal": true
     },
     {
@@ -142,7 +143,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.24,
-      "unmet_demand_units": 1.8516897788057913,
+      "unmet_demand_units": 1.8516897788057904,
       "pareto_optimal": false
     },
     {
@@ -157,7 +158,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.24,
-      "unmet_demand_units": 1.851689778805791,
+      "unmet_demand_units": 1.8516897788057904,
       "pareto_optimal": false
     },
     {
@@ -172,7 +173,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.24,
-      "unmet_demand_units": 1.851689778805791,
+      "unmet_demand_units": 1.8516897788057907,
       "pareto_optimal": false
     },
     {
@@ -187,7 +188,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.06,
-      "unmet_demand_units": 1.8516897788057909,
+      "unmet_demand_units": 1.8516897788057913,
       "pareto_optimal": false
     },
     {
@@ -202,7 +203,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.086,
-      "unmet_demand_units": 1.8516897788057909,
+      "unmet_demand_units": 1.8516897788057913,
       "pareto_optimal": false
     },
     {
@@ -217,22 +218,22 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.102,
-      "unmet_demand_units": 1.8516897788057909,
+      "unmet_demand_units": 1.8516897788057916,
       "pareto_optimal": false
     },
     {
       "plan_id": "combined_backup_B_0.50",
       "reps": 500,
-      "mean_cost": 1006.1901543658578,
-      "cost_ci_low": 976.839713660507,
-      "cost_ci_high": 1035.5405950712086,
+      "mean_cost": 1006.1901543658577,
+      "cost_ci_low": 976.8397136605068,
+      "cost_ci_high": 1035.5405950712084,
       "mean_weighted_delay_hours": 0.6955939734926667,
       "p95_delay_hours": 2.60134489791071,
       "cvar95_delay_hours": 3.20320731401482,
-      "service_level": 0.9769992207216592,
+      "service_level": 0.9769992207216591,
       "service_level_shortfall_prob": 0.14,
       "tail_risk_probability": 0.002,
-      "unmet_demand_units": 3.3038041159814355,
+      "unmet_demand_units": 3.3038041159814364,
       "pareto_optimal": false
     },
     {
@@ -247,7 +248,7 @@
       "service_level": 0.9881858899450617,
       "service_level_shortfall_prob": 0.082,
       "tail_risk_probability": 0.048,
-      "unmet_demand_units": 1.851689778805791,
+      "unmet_demand_units": 1.8516897788057904,
       "pareto_optimal": false
     }
   ]
