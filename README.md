@@ -39,11 +39,11 @@ Pairing a bilingual probabilistic parser (with negation/resolution awareness and
 ## How It Works
 
 1. **Operator Message (`FA` / `EN`)** — Ingests unstructured Persian or English disruption reports alongside a logistics network topology JSON (`nodes`, `edges`, `capacities`, `vehicles`).
-2. **Probabilistic Parser** — Applies domain lexicon matching, negation/resolution awareness, and explicit edge/vehicle ID extraction, with temperature scaling (`T = 0.75`) fitted and evaluated on held-out splits via the `calibrate` command (not applied inside `parse_message()` at runtime).
+2. **Probabilistic Parser** — Applies bilingual lexicon matching, negation/resolution awareness, clause-splitting compound detection, and explicit edge/vehicle ID (including ordinals) extraction behind a pluggable `MessageParser` protocol. Temperature scaling (`T = 0.75`) is fitted and evaluated separately via `calibrate` (not applied inside `parse_message()`).
 3. **Scenario Generator** — Samples correlated disruption uncertainty using a shared latent factor (`z ~ N(0, 1)`), common random numbers (CRN), split decision/evaluation seeds (zero leakage), backup delays/unavailability, and secondary shocks.
-4. **VRPTW-style Planner** — Generates recovery templates (reroute, backup, defer) and optimizes time- and capacity-aware routes with fallback chain **`OR-Tools` → `PuLP` → `Greedy`**.
+4. **VRPTW-style Planner** — Generates surge-aware recovery templates (reroute, backup, defer) while excluding known broken vehicles, and optimizes time- and capacity-aware routes with fallback chain **`OR-Tools` → `PuLP` → `Greedy`**.
 5. **SimPy Simulation** — Evaluates every candidate plan with discrete-event dynamics including return legs, per-trip vehicle capacity, backup callouts, secondary disruptions, and exact **`CVaR95`** over the worst `ceil(0.05n)` outcomes.
-6. **5-Objective Pareto Front + Deterministic Risk Gate** — Computes the non-dominated trade-off frontier (`cost`, `delay`, `CVaR95`, `service level`, `shortfall`), then enforces budget, feasibility, and chance constraints (`P(SL < 0.95) <= 0.10`), routing `unknown` types or missing nodes specifically to `HUMAN_REVIEW` (never `AUTO_APPROVE`), and outputting `AUTO_APPROVE` / `HUMAN_REVIEW` / `BLOCK`.
+6. **5-Objective Pareto Front + Deterministic Risk Gate** — Computes the non-dominated trade-off frontier (`cost`, `delay`, `CVaR95`, `service level`, `shortfall`), then enforces budget, feasibility, and chance constraints (`P(SL < 0.95) <= 0.10`), routing `unknown` types, compound alerts, or missing nodes specifically to `HUMAN_REVIEW` (never `AUTO_APPROVE`), preferring healthy-vehicle plans, and outputting `AUTO_APPROVE` / `HUMAN_REVIEW` / `BLOCK`.
 7. **Replan / Feedback Loop** — Tracks in-transit state, supports human approve/reject/override actions via CLI or Streamlit UI, writes JSONL audit traces, and updates duration priors over time.
 
 ## Key Results

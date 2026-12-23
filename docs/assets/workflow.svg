@@ -115,7 +115,7 @@
     <rect x="20" y="20" width="94" height="21" rx="6" fill="#EEF2FF"/>
     <text x="67" y="34.5" text-anchor="middle" class="font eyebrow" fill="#4338CA">02 · PARSING</text>
     <text x="20" y="68" class="font card-title">Probabilistic Parser</text>
-    <text x="20" y="88" class="font card-sub" fill="#6366F1">Calibrated signal extraction</text>
+    <text x="20" y="88" class="font card-sub" fill="#6366F1">Structured signal extraction</text>
     <line x1="20" y1="102" x2="316" y2="102" stroke="#F1F5F9" stroke-width="1.2"/>
     <circle cx="28" cy="126" r="3" fill="#6366F1"/>
     <text x="40" y="130" class="font bullet">Bilingual lexicon matching</text>
@@ -124,7 +124,7 @@
     <circle cx="28" cy="174" r="3" fill="#6366F1"/>
     <text x="40" y="178" class="font bullet">Explicit edge &amp; vehicle ID extraction</text>
     <rect x="20" y="202" width="296" height="30" rx="8" fill="#EEF2FF" stroke="#E0E7FF" stroke-width="1"/>
-    <text x="168" y="221" text-anchor="middle" class="font pill-text" fill="#4338CA">Type · Node/Edge · Duration · T = 1.25</text>
+    <text x="168" y="221" text-anchor="middle" class="font pill-text" fill="#4338CA">Clause-split · Compound · Veh/Edge/Dur</text>
   </g>
 
   <!-- ==================== CARD 3: SCENARIO GENERATOR ==================== -->
@@ -156,9 +156,9 @@
     <text x="20" y="88" class="font card-sub" fill="#0284C7">Time- &amp; capacity-aware solver</text>
     <line x1="20" y1="102" x2="312" y2="102" stroke="#F1F5F9" stroke-width="1.2"/>
     <circle cx="28" cy="126" r="3" fill="#0284C7"/>
-    <text x="40" y="130" class="font bullet">Network recovery templates</text>
+    <text x="40" y="130" class="font bullet">Reroute, backup &amp; defer templates</text>
     <circle cx="28" cy="150" r="3" fill="#0284C7"/>
-    <text x="40" y="154" class="font bullet">Reroute, backup &amp; defer options</text>
+    <text x="40" y="154" class="font bullet">Surge-aware · Exclude broken vehicle</text>
     <circle cx="28" cy="174" r="3" fill="#0284C7"/>
     <text x="40" y="178" class="font bullet">Solver fallback chain:</text>
     <!-- Fallback mini pills -->
@@ -213,7 +213,7 @@
     <text x="296" y="120" class="font" font-size="13" font-weight="700" fill="#92400E">Deterministic Risk Gate</text>
     <text x="296" y="140" class="font" font-size="11.8" fill="#78350F">Risk budget &amp; feasibility checks</text>
     <text x="296" y="158" class="mono" font-size="11.2" font-weight="600" fill="#92400E">P(SL &lt; 0.95) &lt;= 0.10</text>
-    <text x="296" y="176" class="font" font-size="11" font-weight="600" fill="#B45309">Escalate unknown / missing node</text>
+    <text x="296" y="176" class="font" font-size="10.4" font-weight="600" fill="#B45309">Escalate unknown / compound / missing node</text>
 
     <!-- 3 Outcome badges row -->
     <rect x="22" y="202" width="166" height="32" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.2"/>
@@ -250,6 +250,6 @@
   </g>
 
   <!-- ==================== FOOTER ==================== -->
-  <text x="64" y="812" class="font footer-text">Synthetic benchmark (main): 120 episodes · seeds [123, 124, 125] · 150 decision/eval reps · 55% auto-approve · 0.000 unsafe auto rate</text>
+  <text x="64" y="812" class="font footer-text">Synthetic benchmark (main): 120 episodes · seeds [123, 124, 125] · 150 reps · 71.7% auto-approve (86/120) · 0.012 unsafe|auto (1/86) · 0.008 overall</text>
   <text x="1536" y="812" text-anchor="end" class="mono" font-size="11" fill="#94A3B8">github.com/Parham24x/disruption-decision-lab-v2</text>
 </svg>
