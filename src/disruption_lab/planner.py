@@ -69,6 +69,32 @@ def _sources_with_inventory(network: NetworkState) -> list[Node]:
     return [n for n in network.nodes if n.inventory_units > 0]
 
 
+def _broken_vehicle_ids(
+    signal: ProbabilisticSignal | None,
+    network: NetworkState,
+) -> set[str]:
+    """Return known vehicle IDs reported as broken down in ``signal``."""
+    if signal is None:
+        return set()
+    known = {v.id for v in network.vehicles}
+    broken: set[str] = set()
+    p_break = signal.type_probabilities.get(DisruptionType.VEHICLE_BREAKDOWN, 0.0)
+    if (
+        (signal.top_type is DisruptionType.VEHICLE_BREAKDOWN or p_break >= 0.40)
+        and signal.affected_vehicle_id
+        and signal.affected_vehicle_id in known
+    ):
+        broken.add(signal.affected_vehicle_id)
+    for sec in signal.secondary_disruptions:
+        if (
+            sec.disruption_type is DisruptionType.VEHICLE_BREAKDOWN
+            and sec.affected_vehicle_id
+            and sec.affected_vehicle_id in known
+        ):
+            broken.add(sec.affected_vehicle_id)
+    return broken
+
+
 def _surge_multiplier(node_id: str, signal: ProbabilisticSignal | None) -> float:
     """Expected demand multiplier for a parsed DEMAND_SURGE signal.
 
@@ -261,14 +287,41 @@ def solve_vehicle_assignment_with_backend(
     network: NetworkState,
     demands: dict[str, float],
     path_by_store: dict[str, list[Edge]],
+    excluded_vehicle_ids: set[str] | None = None,
+    breakdown_delay_hours: float = 0.0,
 ) -> tuple[dict[str, str] | None, str]:
     """Assign each store to one vehicle minimizing cost + deadline tardiness.
 
     Tries OR-Tools CP-SAT, then PuLP/CBC, then earliest-deadline greedy fallback.
+    When ``excluded_vehicle_ids`` is given, healthy vehicles are tried first;
+    only if no healthy-only assignment is feasible does the solver fall back to
+    all vehicles with ``breakdown_delay_hours`` added to broken-vehicle
+    availability so it still avoids them whenever possible.
     Returns ``(assignment_or_none, actual_backend_used)``.
     """
     stores = [s for s, d in demands.items() if d > 0]
-    vehicles = [v for v in network.vehicles if v.capacity_units > 0]
+    excluded = excluded_vehicle_ids or set()
+    healthy = [v for v in network.vehicles if v.capacity_units > 0 and v.id not in excluded]
+    if excluded and healthy:
+        healthy_feasible = {
+            (v.id, s): v.capacity_units >= demands[s] for v in healthy for s in stores
+        }
+        if all(any(healthy_feasible[v.id, s] for v in healthy) for s in stores):
+            vehicles = healthy
+        else:
+            # Healthy fleet lacks capacity for at least one store: fall back to
+            # all vehicles with broken vehicles penalized by breakdown duration.
+            vehicles = [
+                v.model_copy(
+                    update={"available_at_hours": v.available_at_hours + breakdown_delay_hours}
+                )
+                if v.id in excluded and breakdown_delay_hours > 0
+                else v
+                for v in network.vehicles
+                if v.capacity_units > 0
+            ]
+    else:
+        vehicles = [v for v in network.vehicles if v.capacity_units > 0]
     if not stores or not vehicles:
         return None, "enumeration"
     feasible = {(v.id, s): v.capacity_units >= demands[s] for v in vehicles for s in stores}
@@ -545,7 +598,9 @@ def generate_plans(
     if not alt_paths:
         alt_paths = [p for p in _paths(network, source.id, target.id) if len(p) > 1]
     alt_path = alt_paths[0] if alt_paths else None
-    vehicles = network.vehicles
+    broken_vehicles = _broken_vehicle_ids(signal, network)
+    healthy_vehicles = [v for v in network.vehicles if v.id not in broken_vehicles]
+    vehicles = healthy_vehicles if healthy_vehicles else network.vehicles
     duration = signal.duration_mean_hours
 
     def path_assignments(path, vehicle_id, qty, offset=0.0, priority=1):
@@ -744,7 +799,11 @@ def generate_plans(
         path_by_store[store.id] = min(usable, key=lambda p: sum(e.cost_per_trip for e in p))
     if path_by_store:
         solved, actual_backend = solve_vehicle_assignment_with_backend(
-            network, demands, path_by_store
+            network,
+            demands,
+            path_by_store,
+            excluded_vehicle_ids=broken_vehicles,
+            breakdown_delay_hours=duration * max(signal.severity_mean, 0.5),
         )
         if solved is not None:
             assigns: list[ShipmentAssignment] = []

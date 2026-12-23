@@ -80,6 +80,21 @@ def _is_severe(ev: PlanEvaluation) -> bool:
     return ev.service_level < 0.5 or ev.tail_risk_probability > 0.9
 
 
+def _uses_broken_vehicle(plan: RecoveryPlan, signal: ProbabilisticSignal) -> bool:
+    broken: set[str] = set()
+    p_break = signal.type_probabilities.get(DisruptionType.VEHICLE_BREAKDOWN, 0.0)
+    if (
+        signal.top_type is DisruptionType.VEHICLE_BREAKDOWN or p_break >= 0.40
+    ) and signal.affected_vehicle_id:
+        broken.add(signal.affected_vehicle_id)
+    for sec in signal.secondary_disruptions:
+        if sec.disruption_type is DisruptionType.VEHICLE_BREAKDOWN and sec.affected_vehicle_id:
+            broken.add(sec.affected_vehicle_id)
+    if not broken:
+        return False
+    return any(a.vehicle_id in broken for a in plan.assignments)
+
+
 def evaluate_gate(
     signal: ProbabilisticSignal,
     plans: list[RecoveryPlan],
@@ -150,8 +165,10 @@ def evaluate_gate(
 
     passing = [(p, e) for p, e, v in scored if not v]
     if passing:
-        pareto_passing = [(p, e) for p, e in passing if e.pareto_optimal]
-        candidates = pareto_passing or passing
+        healthy_passing = [(p, e) for p, e in passing if not _uses_broken_vehicle(p, signal)]
+        pool = healthy_passing or passing
+        pareto_passing = [(p, e) for p, e in pool if e.pareto_optimal]
+        candidates = pareto_passing or pool
         selected_plan, selected_ev = min(candidates, key=lambda pe: selection_score(pe[1], weights))
         score = selection_score(selected_ev, weights)
         reasons = [
@@ -211,10 +228,12 @@ def evaluate_gate(
             evaluated_plan_ids=evaluated_ids,
         )
 
-    # Fewest violated constraints first (selection score does not measure
-    # service/shortfall violations), then lowest selection score.
+    # Prefer plans that avoid known broken vehicles when healthy options exist;
+    # then fewest violated constraints first, then lowest selection score.
+    healthy_non_severe = [pev for pev in non_severe if not _uses_broken_vehicle(pev[0], signal)]
+    review_pool = healthy_non_severe or non_severe
     least_bad_plan, least_bad_ev, least_bad_violations = min(
-        non_severe,
+        review_pool,
         key=lambda pev: (len(pev[2]), selection_score(pev[1], weights)),
     )
     reasons = [

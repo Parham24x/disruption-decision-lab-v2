@@ -287,17 +287,61 @@ def _extract_edge(norm_text: str, raw_text: str) -> str | None:
     return None
 
 
+_VEHICLE_WORD_NUMBERS = {
+    "اول": 1,
+    "یک": 1,
+    "یکم": 1,
+    "دوم": 2,
+    "دو": 2,
+    "سوم": 3,
+    "سه": 3,
+    "چهارم": 4,
+    "چهار": 4,
+    "پنجم": 5,
+    "پنج": 5,
+    "first": 1,
+    "one": 1,
+    "second": 2,
+    "two": 2,
+    "third": 3,
+    "three": 3,
+    "fourth": 4,
+    "four": 4,
+    "fifth": 5,
+    "five": 5,
+}
+
+
 def _extract_vehicle(norm_text: str, raw_text: str) -> str | None:
-    """Extract an explicit vehicle identifier like 'V1', 'V2', 'truck 2', 'خودرو ۲'."""
+    """Extract an explicit vehicle ID like 'V1', 'truck 2', 'خودرو ۲', or 'خودروی اول'."""
     m = re.search(r"\b(V\d+)\b", raw_text, flags=re.IGNORECASE)
     if m:
         return m.group(1).upper()
     m = re.search(r"\b(?:vehicle|truck|van)\s+(\d+)\b", norm_text)
     if m:
         return f"V{m.group(1)}"
-    m = re.search(r"(?:خودرو|ماشین|کامیون|وانت)\s+(?:شماره\s*)?(\d+)\b", norm_text)
+    m = re.search(r"(?:خودرو|خودروی|ماشین|کامیون|وانت)\s+(?:شماره\s*)?(\d+)\b", norm_text)
     if m:
         return f"V{m.group(1)}"
+    m = re.search(
+        r"\b(?:vehicle|truck|van)\s+(first|one|second|two|third|three|fourth|four|fifth|five)\b",
+        norm_text,
+    )
+    if m:
+        return f"V{_VEHICLE_WORD_NUMBERS[m.group(1)]}"
+    m = re.search(
+        r"\b(first|second|third|fourth|fifth)\s+(?:vehicle|truck|van)\b",
+        norm_text,
+    )
+    if m:
+        return f"V{_VEHICLE_WORD_NUMBERS[m.group(1)]}"
+    m = re.search(
+        r"(?:خودرو|خودروی|ماشین|کامیون|وانت)\s+(?:شماره\s*)?"
+        r"(اول|یک|یکم|دوم|دو|سوم|سه|چهارم|چهار|پنجم|پنج)(?!\w)",
+        norm_text,
+    )
+    if m:
+        return f"V{_VEHICLE_WORD_NUMBERS[m.group(1)]}"
     return None
 
 
